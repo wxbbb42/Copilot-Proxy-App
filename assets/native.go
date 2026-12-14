@@ -2,10 +2,10 @@ package assets
 
 import _ "embed"
 
-//go:embed kobashi-icon.ico
+//go:embed bifrost.ico
 var Icon []byte
 
-//go:embed kobashi-icon.png
+//go:embed bifrost.png
 var Artwork []byte
 
 //go:embed github.png
@@ -46,3 +46,18 @@ var ThemeSun []byte
 
 //go:embed theme-moon.png
 var ThemeMoon []byte
+
+//go:embed providers.json
+var ProviderManifest []byte
+
+//go:embed bifrost-template.png
+var Mark []byte
+
+//go:embed portal-dark.png
+var PortalDark []byte
+
+//go:embed portal-light.png
+var PortalLight []byte
+
+//go:embed bifrost-mask.png
+var GlowMask []byte

@@ -13,6 +13,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
+	agymodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/antigravity"
 )
 
 func TestAntigravityNativeChatPreservesDesktopEnvelope(t *testing.T) {
@@ -42,8 +46,8 @@ func TestAntigravityNativeChatPreservesDesktopEnvelope(t *testing.T) {
 	if w.Code != 200 || w.Body.String() != answer {
 		t.Fatalf("native Chat response changed: %d %q", w.Code, w.Body.String())
 	}
-	models := antigravityModels([]object{antigravityTestModel()})
-	route := *resolveAntigravityModel(models, "gemini-4-neon@high")
+	models := agymodel.Models([]object{antigravityTestModel()})
+	route := *agymodel.ResolveModel(models, "gemini-4-neon@high")
 	declarations := []any{}
 	for i := 0; i < 18; i++ {
 		declarations = append(declarations, object{"type": "function", "function": object{"name": fmt.Sprintf("native_%d", i), "description": strings.Repeat("Long description. ", 85), "parameters": object{"type": "object", "properties": object{"limit": object{"type": "integer", "minimum": json.Number("9007199254740993")}}}}})
@@ -55,8 +59,8 @@ func TestAntigravityNativeChatPreservesDesktopEnvelope(t *testing.T) {
 	expectedBody["reasoning_effort"] = "high"
 	input, _ := decodeObject(raw)
 	wire, names, err := nativeAgyPayload(raw, input, route)
-	if err != nil || len(names.changed()) > 0 {
-		t.Fatal(err, names.changed())
+	if err != nil || len(names.Changed()) > 0 {
+		t.Fatal(err, names.Changed())
 	}
 	got, err := decodeObject(wire)
 	if err != nil || !reflect.DeepEqual(expectedBody, got) {
@@ -66,7 +70,7 @@ func TestAntigravityNativeChatPreservesDesktopEnvelope(t *testing.T) {
 
 func TestAntigravityNativeChatStreamsAndToolRoundTrip(t *testing.T) {
 	base := antigravityTestModel()
-	route := *resolveAntigravityModel(antigravityModels([]object{base}), "gemini-4-neon")
+	route := *agymodel.ResolveModel(agymodel.Models([]object{base}), "gemini-4-neon")
 	const original = "$mcp(example/read)"
 	raw := []byte(`{"model":"gemini-4-neon","tools":[{"type":"function","function":{"name":"$mcp(example/read)"}},{"type":"function","function":{"name":"kobashi"}}],"messages":[{"role":"assistant","tool_calls":[{"id":"call","function":{"name":"$mcp(example/read)","arguments":"{}"}}]},{"role":"tool","tool_call_id":"call","content":"ok"}],"tool_choice":{"type":"function","function":{"name":"$mcp(example/read)"}}}`)
 	body, _ := decodeObject(raw)
@@ -74,7 +78,7 @@ func TestAntigravityNativeChatStreamsAndToolRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	alias := names.wire(original)
+	alias := names.Wire(original)
 	if strings.Count(string(wire), alias) != 3 || strings.Contains(string(wire), original) {
 		t.Fatal("inconsistent name in declaration/history/forced choice")
 	}
@@ -101,8 +105,8 @@ func TestAntigravityNativeChatStreamsAndToolRoundTrip(t *testing.T) {
 		t.Fatal("native SSE metadata lost")
 	}
 	compiled := map[int]string{}
-	if err := readSSE(bytes.NewReader(out.Bytes()), func(e sseEvent) error {
-		v, _ := e.data()
+	if err := sse.Read(bytes.NewReader(out.Bytes()), func(e sse.Event) error {
+		v, _ := e.Data()
 		for _, c := range arr(v["choices"]) {
 			for _, t := range arr(nested(c, "delta", "tool_calls")) {
 				compiled[int(number(obj(t)["index"]))] += str(nested(t, "function", "name"))
@@ -120,7 +124,7 @@ func TestAntigravityNativeChatStreamsAndToolRoundTrip(t *testing.T) {
 
 func TestAntigravityManagedWireMigration(t *testing.T) {
 	a := antigravityTestApp(t, nil)
-	if err := writeJSON(a.antigravityConfigPath(), object{"gateway": object{"wireProtocol": "genai"}, "runtimeField": object{"thread": json.Number("9007199254740993")}}); err != nil {
+	if err := configfile.WriteJSON(a.antigravityConfigPath(), object{"gateway": object{"wireProtocol": "genai"}, "runtimeField": object{"thread": json.Number("9007199254740993")}}); err != nil {
 		t.Fatal(err)
 	}
 	check := func(protocol string, images bool) {
@@ -138,12 +142,12 @@ func TestAntigravityManagedWireMigration(t *testing.T) {
 		}
 	}
 	check("genai", true)
-	if err := writeJSON(a.path("antigravity-wire.json"), object{"wireProtocol": "openai"}); err != nil {
+	if err := configfile.WriteJSON(a.path("antigravity-wire.json"), object{"wireProtocol": "openai"}); err != nil {
 		t.Fatal(err)
 	}
 	check("openai", false)
 	before, _ := os.ReadFile(a.antigravityConfigPath())
-	if err := writeJSON(a.path("antigravity-wire.json"), object{"wireProtocol": "typo"}); err != nil {
+	if err := configfile.WriteJSON(a.path("antigravity-wire.json"), object{"wireProtocol": "typo"}); err != nil {
 		t.Fatal(err)
 	}
 	if a.injectAntigravity(context.Background()) == nil {

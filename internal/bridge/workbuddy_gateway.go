@@ -12,6 +12,11 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/responses"
+	toolwire "github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/tools"
+	wbmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/workbuddy"
 )
 
 func workbuddyError(w http.ResponseWriter, status int, message string) {
@@ -41,8 +46,8 @@ func visitWorkBuddyToolObjects(value any, visit func(object)) {
 	}
 }
 
-func prepareWorkBuddyRequest(raw []byte, body object, route workbuddyModel) ([]byte, antigravityToolNames, error) {
-	var names antigravityToolNames
+func prepareWorkBuddyRequest(raw []byte, body object, route wbmodel.Model) ([]byte, toolwire.Names, error) {
+	var names toolwire.Names
 	if value, exists := body["stream"]; exists {
 		if _, ok := value.(bool); !ok {
 			return nil, names, errors.New("stream must be a boolean")
@@ -62,11 +67,11 @@ func prepareWorkBuddyRequest(raw []byte, body object, route workbuddyModel) ([]b
 	for _, field := range fields {
 		list = append(list, str(field["name"]))
 		if field["type"] == "function" {
-			if antigravityRootProperties(field) {
+			if toolwire.EnsureRootProperties(field) {
 				changed = true
 			}
 			if parameters := field["parameters"]; parameters != nil {
-				normalized := antigravitySchema(parameters)
+				normalized := toolwire.NormalizeSchema(parameters)
 				if !bytes.Equal(jsonBytes(parameters), jsonBytes(normalized)) {
 					field["parameters"] = normalized
 					changed = true
@@ -75,13 +80,13 @@ func prepareWorkBuddyRequest(raw []byte, body object, route workbuddyModel) ([]b
 		}
 	}
 	var err error
-	names, err = antigravityNameMap(list)
+	names, err = toolwire.NewNames(list)
 	if err != nil {
 		return nil, names, err
 	}
 	for _, field := range fields {
 		name := str(field["name"])
-		if wire := names.wire(name); wire != name {
+		if wire := names.Wire(name); wire != name {
 			field["name"] = wire
 			changed = true
 		}
@@ -148,7 +153,7 @@ func normalizeWorkBuddyResponse(value any) bool {
 	return changed
 }
 
-func workbuddyResponse(data []byte, aliases map[string]string, model modelAlias) ([]byte, error) {
+func workbuddyResponse(data []byte, aliases map[string]string, model responses.ModelAlias) ([]byte, error) {
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
@@ -170,38 +175,10 @@ func workbuddyResponse(data []byte, aliases map[string]string, model modelAlias)
 	return jsonBytes(value), nil
 }
 
-func workbuddyStream(input io.Reader, output io.Writer, aliases map[string]string, model modelAlias, onEvent func(object)) error {
-	ids := sseIDs{alias: model}
-	return readSSE(input, func(event sseEvent) error {
-		value, name := event.data()
-		changed := false
-		if value != nil {
-			observed := value
-			if value["type"] == nil && name != "" {
-				observed = clone(value)
-				observed["type"] = name
-			}
-			if onEvent != nil {
-				onEvent(observed)
-			}
-			changed = ids.normalize(value)
-			changed = normalizeWorkBuddyResponse(value) || changed
-			changed = restoreWorkBuddyToolNames(value, aliases) || changed
-			if changed {
-				event = event.withData(value)
-			}
-		}
-		text := event.raw
-		if text == "" {
-			text = strings.Join(event.lines, event.lineEnding) + event.suffix
-		}
-		_, err := io.WriteString(output, text)
-		if err == nil {
-			if flusher, ok := output.(interface{ Flush() }); ok {
-				flusher.Flush()
-			}
-		}
-		return err
+func workbuddyStream(input io.Reader, output io.Writer, aliases map[string]string, model responses.ModelAlias, onEvent func(object)) error {
+	return responses.Stream(input, output, onEvent, model, func(value object) bool {
+		changed := normalizeWorkBuddyResponse(value)
+		return restoreWorkBuddyToolNames(value, aliases) || changed
 	})
 }
 
@@ -254,7 +231,7 @@ func (a *App) workbuddyGateway(w http.ResponseWriter, r *http.Request) {
 		}
 		data := []any{}
 		for _, model := range models {
-			data = append(data, object{"id": workbuddyRouteClientID(model), "object": "model", "owned_by": "github-copilot", "display_name": workbuddyRouteClientID(model)})
+			data = append(data, object{"id": wbmodel.RouteClientID(model), "object": "model", "owned_by": "github-copilot", "display_name": wbmodel.RouteClientID(model)})
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		respond(w, 200, object{"object": "list", "data": data})
@@ -289,7 +266,7 @@ func (a *App) workbuddyGateway(w http.ResponseWriter, r *http.Request) {
 		fail(500, err)
 		return
 	}
-	route := resolveWorkBuddyModel(models, str(body["model"]))
+	route := wbmodel.ResolveWorkBuddyModel(models, str(body["model"]))
 	if route == nil {
 		workbuddyError(w, 404, "This model is not available on the connected Copilot account")
 		return
@@ -300,14 +277,14 @@ func (a *App) workbuddyGateway(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	aliases := map[string]string{}
-	for upstream, local := range toolNames.wireToOriginal {
+	for upstream, local := range toolNames.WireToOriginal {
 		if upstream != local {
 			aliases[upstream] = local
 		}
 	}
-	responseModel := modelAlias{From: route.ID, To: workbuddyRouteClientID(*route)}
+	responseModel := responses.ModelAlias{From: route.ID, To: wbmodel.RouteClientID(*route)}
 	if responseModel.From == responseModel.To {
-		responseModel = modelAlias{}
+		responseModel = responses.ModelAlias{}
 	}
 	upstreamBody, upstreamPayload, upstreamPath := wire, body, "/v1/responses"
 	var chatPlan *workbuddyChatPlan
@@ -344,7 +321,7 @@ func (a *App) workbuddyGateway(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if response.StatusCode != 200 {
-			data, readErr := readResponse(response, 16<<20)
+			data, readErr := copilot.ReadResponse(response, 16<<20)
 			if readErr != nil {
 				fail(502, readErr)
 				return
@@ -412,7 +389,7 @@ func (a *App) workbuddyGateway(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		data, readErr := readResponse(response, 64<<20)
+		data, readErr := copilot.ReadResponse(response, 64<<20)
 		if readErr != nil {
 			fail(502, readErr)
 			return

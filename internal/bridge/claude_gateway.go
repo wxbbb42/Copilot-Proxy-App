@@ -12,6 +12,9 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 )
 
 type gatewayError struct {
@@ -47,8 +50,8 @@ func (a *App) claudeSessionCheck() func() bool {
 		return enabled && token != "" && a.state.Claude && a.accountGeneration == gen && a.state.Token == token
 	}
 }
-func claudeRequestHeaders(token string, route claudeRoute, body object, client http.Header, stream bool) http.Header {
-	h := headers(token)
+func claudeRequestHeaders(token string, route clauderoutes.Route, body object, client http.Header, stream bool) http.Header {
+	h := copilot.Headers(token)
 	h.Set("X-GitHub-Api-Version", "2025-10-01")
 	h.Set("Accept", "application/json")
 	if stream {
@@ -98,7 +101,7 @@ func claudeRequestHeaders(token string, route claudeRoute, body object, client h
 	}
 	return h
 }
-func (a *App) claudeForward(ctx context.Context, route claudeRoute, body, payload object, client http.Header, valid func() bool, retried *bool) (*http.Response, error) {
+func (a *App) claudeForward(ctx context.Context, route clauderoutes.Route, body, payload object, client http.Header, valid func() bool, retried *bool) (*http.Response, error) {
 	effort := str(nested(payload, "reasoning", "effort"))
 	if effort == "" {
 		effort = str(payload["reasoning_effort"])
@@ -144,7 +147,7 @@ func (a *App) claudeForward(ctx context.Context, route claudeRoute, body, payloa
 		if response.StatusCode == 200 {
 			return response, nil
 		}
-		raw, err := readResponse(response, 16<<20)
+		raw, err := copilot.ReadResponse(response, 16<<20)
 		if err != nil {
 			return nil, err
 		}
@@ -218,9 +221,9 @@ func (a *App) claudeGateway(w http.ResponseWriter, r *http.Request) {
 			fail(gatewayFailure(401, "Claude bridge session changed"))
 			return
 		}
-		routes := buildClaudeRoutes(raw)
+		routes := clauderoutes.BuildRoutes(raw)
 		a.publishClaudeRoutes(routes, valid)
-		respond(w, 200, listClaudeRouteModels(routes, desktop))
+		respond(w, 200, clauderoutes.ListModels(routes, desktop))
 		return
 	}
 	if r.Method != "POST" || (path != "/v1/messages" && path != "/v1/messages/count_tokens") {
@@ -257,9 +260,9 @@ func (a *App) claudeGateway(w http.ResponseWriter, r *http.Request) {
 		fail(gatewayFailure(401, "Claude bridge session changed"))
 		return
 	}
-	catalog := buildClaudeRoutes(raw)
+	catalog := clauderoutes.BuildRoutes(raw)
 	a.publishClaudeRoutes(catalog, valid)
-	route := resolveClaudeRoute(catalog, str(body["model"]))
+	route := clauderoutes.ResolveRoute(catalog, str(body["model"]))
 	if route == nil {
 		claudeError(w, 404, "Copilot model route is unavailable: "+str(body["model"]))
 		return
@@ -300,12 +303,12 @@ func (a *App) claudeGateway(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if plan != nil {
-		answer, e := runClaudeSearch(plan, body, func(target claudeRoute, payload object) (object, error) {
+		answer, e := runClaudeSearch(plan, body, func(target clauderoutes.Route, payload object) (object, error) {
 			resp, e := a.claudeForward(ctx, target, body, payload, r.Header, valid, &retried)
 			if e != nil {
 				return nil, e
 			}
-			data, e := readResponse(resp, 64<<20)
+			data, e := copilot.ReadResponse(resp, 64<<20)
 			if e != nil {
 				return nil, e
 			}
@@ -334,7 +337,7 @@ func (a *App) claudeGateway(w http.ResponseWriter, r *http.Request) {
 	}
 	defer response.Body.Close()
 	if body["stream"] != true {
-		data, e := readResponse(response, 64<<20)
+		data, e := copilot.ReadResponse(response, 64<<20)
 		if e != nil {
 			fail(e)
 			return

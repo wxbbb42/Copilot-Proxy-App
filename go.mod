@@ -1,3 +1,3 @@
-module github.com/xjin6/kobashi
+module github.com/wxbbb42/Copilot-Proxy-App
 
 go 1.26

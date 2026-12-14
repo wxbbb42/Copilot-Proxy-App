@@ -12,6 +12,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/responses"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
 )
 
 func TestSSEAliasesOnlyKnownModelAndKeepsOutputIdentities(t *testing.T) {
@@ -25,11 +28,11 @@ func TestSSEAliasesOnlyKnownModelAndKeepsOutputIdentities(t *testing.T) {
 	for _, v := range source {
 		input.WriteString("data: " + string(jsonBytes(v)) + "\r\n\r\n")
 	}
-	if err := normalizeSSEAlias(&input, &output, nil, modelAlias{"gpt-x-fast", "gpt-x"}); err != nil {
+	if err := responses.Stream(&input, &output, nil, responses.ModelAlias{From: "gpt-x-fast", To: "gpt-x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var events []object
-	if err := readSSE(&output, func(e sseEvent) error { v, _ := e.data(); events = append(events, v); return nil }); err != nil {
+	if err := sse.Read(&output, func(e sse.Event) error { v, _ := e.Data(); events = append(events, v); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if nested(events[0], "response", "model") != "gpt-x" || nested(events[0], "response", "headers", "openai-model") != "gpt-x" {

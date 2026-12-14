@@ -8,19 +8,23 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
+	toolwire "github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/tools"
+	wbmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/workbuddy"
 )
 
-func workbuddyNeonRoute() workbuddyModel {
+func workbuddyNeonRoute() wbmodel.Model {
 	model := object{
 		"id": "gemini-4-neon", "name": "Gemini 4 Neon", "vendor": "Google",
 		"capabilities": object{"type": "chat", "supports": object{"streaming": true, "tool_calls": true, "vision": true, "reasoning_effort": []any{"low", "medium", "high", "xhigh"}}, "limits": object{"max_prompt_tokens": 983040, "max_output_tokens": 65536}},
 	}
-	return workbuddyModel{ID: "gemini-4-neon", Name: "Gemini 4 Neon", Format: "chat", Endpoint: "/chat/completions", Model: model, Input: 983040, Output: 65536, Efforts: []string{"low", "medium", "high", "xhigh"}}
+	return wbmodel.Model{ID: "gemini-4-neon", Name: "Gemini 4 Neon", Format: "chat", Endpoint: "/chat/completions", Model: model, Input: 983040, Output: 65536, Efforts: []string{"low", "medium", "high", "xhigh"}}
 }
 
-func workbuddyIdentityNames(t *testing.T, names ...string) antigravityToolNames {
+func workbuddyIdentityNames(t *testing.T, names ...string) toolwire.Names {
 	t.Helper()
-	mapping, err := antigravityNameMap(names)
+	mapping, err := toolwire.NewNames(names)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,8 +174,8 @@ func TestWorkBuddyNeonChatNonStreamReturnsResponsesAndReplaysSignature(t *testin
 func parseWorkBuddyResponseEvents(t *testing.T, data string) []object {
 	t.Helper()
 	events := []object{}
-	if err := readSSE(strings.NewReader(data), func(event sseEvent) error {
-		value, name := event.data()
+	if err := sse.Read(strings.NewReader(data), func(event sse.Event) error {
+		value, name := event.Data()
 		if value != nil {
 			if value["type"] == nil {
 				value["type"] = name

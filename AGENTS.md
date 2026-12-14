@@ -1,4 +1,8 @@
-# Kobashi — repository rules
+# Bifröst — repository rules
+
+Bifröst is the new name for Kobashi. All protections below cover both names,
+including running installations of either version. Keep the legacy storage,
+wire, bundle and ownership identifiers stable during upgrades.
 
 ## Single source of project rules
 
@@ -36,7 +40,7 @@ window/tray lifecycle and packaging. Parity is not limited to UI changes.
   The reporting platform and the agent's current host do not narrow the product
   scope. Do not defer the other platform's implementation merely because its
   compiler or test host is unavailable locally.
-- For UI changes, inspect both `macos/main.swift` and the relevant
+- For UI changes, inspect both `macos/main.swift`, `macos/Sources/` and the relevant
   `internal/desktop` code, plus shared resources and contracts. Update both UI
   implementations wherever needed to provide the same feature and interaction.
   A shared Go edit does not automatically update Cocoa or Win32 controls.
@@ -87,7 +91,7 @@ resources through their normal lifecycle.
 If installing a new build needs a restart, finish the source, tests and packaging,
 then hand off the exact artifact and manual replacement instructions. On macOS,
 the user quits Kobashi, extracts the macOS ZIP outside
-the synced checkout, replaces `/Applications/Kobashi.app`, and relaunches. On
+the synced checkout, replaces `/Applications/Bifröst.app`, and relaunches. On
 Windows, the user quits from the tray, replaces their installed EXE with the
 finished Windows artifact, and relaunches. Do not perform that restart for them.
 
@@ -215,7 +219,7 @@ WorkBuddy's Responses adapter emits legal EasyInputMessage shorthand with no
 top-level `type`; accept it only when `content` exists with string/array shape and
 role is system/developer/user/assistant. Do not treat arbitrary untyped objects as
 messages. The WorkBuddy color launcher occupies `(1,1,30,30)` inside the existing
-32×32 tile so its one-pixel border, shared hover interpolation and blue glow remain
+32×32 tile so its one-pixel border, shared hover interpolation and amber glow remain
 visible on Cocoa and Win32; the menu continues to use the separate template asset.
 WorkBuddy renders custom labels as `name:id` and has no supported hide-ID field.
 Owned entries therefore use the same stable friendly string for both client `id`
@@ -258,7 +262,7 @@ go test -race ./...
 go vet ./...
 go run ./cmd/build -test-mac       # isolated Cocoa tests, on macOS
 go run ./cmd/build -target darwin  # Apple Silicon ZIP, on macOS
-go run ./cmd/build -target windows # Go + native PE resources → dist/Kobashi.exe
+go run ./cmd/build -target windows # Go + native PE resources → dist/Bifrost.exe
 go run ./cmd/build -target darwin -arch arm64 # explicit Apple Silicon target
 ```
 
@@ -270,7 +274,7 @@ through linker flags, and removes the workspace on success or failure. It compar
 source hashes before publication and rejects a build if source changed meanwhile.
 Do not bypass staging.
 
-Only finished `Kobashi-macOS.zip`, `Kobashi.exe`
+Only finished `Bifrost-macOS.zip`, `Bifrost.exe`
 and `SHA256SUMS.txt` go in `dist`; provenance goes in ignored `output`. Keep compiler
 output, `.app` bundles and intermediate binaries outside the synced checkout.
 `KOBASHI_BUILD_TMPDIR` may select another local scratch directory outside OneDrive
@@ -303,7 +307,7 @@ parity. Dock composition must preserve the source artwork's aspect ratio and
 established padding/optical offset; `scripts/verify-native-icon-parity.sh` compares
 the old Pillow/sips reference with the native build tool.
 
-Extract installation archives outside the repository: `open -a Kobashi` matches
+Extract installation archives outside the repository: `open -a Bifröst` matches
 by bundle ID and can launch an unpacked build copy instead of the installed app.
 
 ## Keep the feature ledger current

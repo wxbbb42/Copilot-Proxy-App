@@ -2,8 +2,10 @@ package desktop
 
 import (
 	"encoding/json"
-	"github.com/xjin6/kobashi/assets"
 	"strings"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/assets"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/providers"
 )
 
 var launchMessages = func() map[string]string {
@@ -13,10 +15,8 @@ var launchMessages = func() map[string]string {
 }()
 
 func launchName(path string) string {
-	for name, route := range map[string]string{"Claude": "/api/claude/open", "Codex": "/api/codex/open", "Grok": "/api/grok/open", "Antigravity": "/api/antigravity/open", "WorkBuddy": "/api/workbuddy/open"} {
-		if path == route {
-			return name
-		}
+	if p, ok := providers.ForAction(path); ok && p.Open() == path {
+		return p.Name
 	}
 	return ""
 }

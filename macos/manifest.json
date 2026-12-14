@@ -1,0 +1,33 @@
+{
+  "sources": [
+    "macos/Sources/Theme.swift",
+    "macos/Sources/Artwork.swift",
+    "macos/Sources/Views.swift",
+    "macos/Sources/Controls.swift",
+    "macos/Sources/AppDelegate.swift",
+    "macos/Sources/Menus.swift",
+    "macos/Sources/Dashboard.swift",
+    "macos/Sources/BridgeActions.swift",
+    "macos/Sources/Providers.swift",
+    "macos/Sources/Prism.swift"
+  ],
+  "resources": [
+    "github.png",
+    "claude.png",
+    "codex.png",
+    "codex-menu.png",
+    "grok.png",
+    "antigravity.png",
+    "workbuddy.png",
+    "workbuddy-menu.png",
+    "theme-sun.png",
+    "theme-moon.png",
+    "native-messages.json",
+    "providers.json",
+    "bifrost.png",
+    "bifrost-template.png",
+    "portal-dark.png",
+    "portal-light.png",
+    "bifrost-mask.png"
+  ]
+}

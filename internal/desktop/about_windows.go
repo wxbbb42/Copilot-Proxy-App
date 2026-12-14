@@ -10,14 +10,14 @@ import (
 func aboutText(version, releaseDate string) string {
 	version = strings.TrimSpace(version)
 	releaseDate = strings.TrimSpace(releaseDate)
-	title := "Kobashi"
+	title := "Bifröst"
 	if version != "" {
 		title += " v" + version
 	}
 	if releaseDate != "" {
 		title += "\r\nReleased " + releaseDate
 	}
-	return title + "\r\n\r\nNative local AI bridge\r\nDeveloper: xjin6\r\nProject: https://github.com/xjin6/kobashi"
+	return title + "\r\n\r\nNative local AI bridge\r\nBased on Kobashi by xjin6\r\nProject: https://github.com/wxbbb42/Copilot-Proxy-App"
 }
 
 func (w *Window) showAbout() {
@@ -29,5 +29,5 @@ func (w *Window) showAbout() {
 		date = w.aboutReleaseDate
 	}
 	message := aboutText(version, date)
-	proc("MessageBoxW", w.Handle, uintptr(unsafe.Pointer(wide(message))), uintptr(unsafe.Pointer(wide("About Kobashi"))), 0x40)
+	proc("MessageBoxW", w.Handle, uintptr(unsafe.Pointer(wide(message))), uintptr(unsafe.Pointer(wide("About Bifröst"))), 0x40)
 }

@@ -10,6 +10,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
 )
 
 // LoadGrokSession consumes only the desktop-owned session. Standalone execution
@@ -34,7 +36,7 @@ func (a *App) LoadGrokSession() error {
 			saved.Grok = true
 		}
 		if saved.GrokRevision == "" {
-			saved.GrokRevision = digest(string(data))
+			saved.GrokRevision = catalog.Digest(string(data))
 		}
 	}
 	saved.Codex = false

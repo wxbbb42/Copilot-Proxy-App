@@ -7,90 +7,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"strings"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
+	grokmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/grok"
 )
 
-var grokModelID = regexp.MustCompile(`(?i)^(?:x[.-]?ai/)?grok(?:[-.][a-z0-9][a-z0-9._-]*)?$`)
-var grokVendor = regexp.MustCompile(`(?i)^x[ .-]?ai$`)
-
-func grokEndpoints(model object) []string {
-	value, ok := model["supported_endpoints"]
-	if !ok || value == nil {
-		return []string{"/chat/completions"}
-	}
-	out := []string{}
-	for _, path := range stringsOf(value) {
-		if contains([]string{"/v1/chat/completions", "/chat/completions", "/v1/responses", "/responses"}, path) && !contains(out, path) {
-			out = append(out, path)
-		}
-	}
-	return out
-}
-func selectGrokModels(raw []object) []object {
-	out := []object{}
-	seen := map[string]bool{}
-	for _, model := range raw {
-		id := str(model["id"])
-		if seen[id] || !grokModelID.MatchString(id) {
-			continue
-		}
-		owner := str(model["vendor"])
-		if owner == "" {
-			owner = strings.SplitN(id, "/", 2)[0]
-		}
-		if !grokVendor.MatchString(strings.TrimSpace(owner)) {
-			continue
-		}
-		if nested(model, "capabilities", "type") != "chat" || nested(model, "capabilities", "supports", "streaming") == false || nested(model, "capabilities", "supports", "tool_calls") == false || len(grokEndpoints(model)) == 0 {
-			continue
-		}
-		if value, ok := model["model_picker_enabled"]; ok && value != true {
-			continue
-		}
-		if state := str(nested(model, "policy", "state")); state != "" && state != "enabled" {
-			continue
-		}
-		if internalModel.MatchString(id + " " + str(model["name"]) + " " + str(model["description"])) {
-			continue
-		}
-		seen[id] = true
-		out = append(out, model)
-	}
-	return out
-}
-func listGrokModels(raw []object) object {
-	data := []any{}
-	for _, model := range selectGrokModels(raw) {
-		id := str(model["id"])
-		name := str(model["name"])
-		if name == "" {
-			name = id
-		}
-		row := object{"id": id, "object": "model", "created": number(model["created"]), "owned_by": "xai", "display_name": name, "supported_endpoints": grokEndpoints(model)}
-		if vision, ok := nested(model, "capabilities", "supports", "vision").(bool); ok {
-			row["supports_vision"] = vision
-		}
-		if value := advertisedEfforts(model); arr(value) != nil {
-			efforts := []string{}
-			for _, e := range stringsOf(value) {
-				if e != "" && !contains(efforts, e) {
-					efforts = append(efforts, e)
-				}
-			}
-			row["reasoning_efforts"] = efforts
-		}
-		if n := copilotTokenLimit(model, false, "max_context_window_tokens", "max_prompt_tokens"); n > 0 {
-			row["context_window"] = n
-		}
-		data = append(data, row)
-	}
-	return object{"object": "list", "data": data}
-}
 func (a *App) GrokGatewayKey() (string, error) { return a.localGatewayKey("grok-gateway.key", true) }
 func (a *App) prepareGrok() error              { _, err := a.GrokGatewayKey(); return err }
 func grokRequestHeaders(token string, body object, path string) http.Header {
-	h := headers(token)
+	h := copilot.Headers(token)
 	h.Set("X-GitHub-Api-Version", "2025-10-01")
 	h.Set("Accept", "application/json")
 	if body["stream"] == true {
@@ -165,7 +91,7 @@ func (a *App) grokGateway(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		respond(w, 200, listGrokModels(raw))
+		respond(w, 200, grokmodel.ListModels(raw))
 		return
 	}
 	if r.Method != "POST" || (path != "/v1/chat/completions" && path != "/v1/responses") {
@@ -191,7 +117,7 @@ func (a *App) grokGateway(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var model object
-	for _, m := range selectGrokModels(raw) {
+	for _, m := range grokmodel.SelectModels(raw) {
 		if m["id"] == body["model"] {
 			model = m
 			break
@@ -202,7 +128,7 @@ func (a *App) grokGateway(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	upstreamPath := ""
-	for _, p := range grokEndpoints(model) {
+	for _, p := range grokmodel.Endpoints(model) {
 		if p == path || "/v1"+p == path {
 			upstreamPath = p
 			break
@@ -258,7 +184,7 @@ func (a *App) grokGateway(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		data, e := readResponse(response, 256<<20)
+		data, e := copilot.ReadResponse(response, 256<<20)
 		if e != nil {
 			fail(e)
 			return
@@ -312,7 +238,7 @@ func (a *App) PrepareGrokProfile(ctx context.Context) (string, string, error) {
 	if err != nil {
 		return "", "", errors.New("profile_unavailable")
 	}
-	root, agentHome, err := ensureGrokProfile(a.path("grok-desktop"), listGrokModels(catalog), fmt.Sprintf("http://127.0.0.1:%d/v1", a.options.Ports.Grok), key)
+	root, agentHome, err := ensureGrokProfile(a.path("grok-desktop"), grokmodel.ListModels(catalog), fmt.Sprintf("http://127.0.0.1:%d/v1", a.options.Ports.Grok), key)
 	if err != nil && err.Error() != "no_grok_models" && err.Error() != "profile_conflict" {
 		return "", "", errors.New("profile_unavailable")
 	}

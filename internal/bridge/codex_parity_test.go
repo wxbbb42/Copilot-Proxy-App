@@ -6,6 +6,8 @@ import (
 	"os"
 	"reflect"
 	"testing"
+
+	codexmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/codex"
 )
 
 func TestCodexV243BehaviorParity(t *testing.T) {
@@ -29,11 +31,11 @@ func TestCodexV243BehaviorParity(t *testing.T) {
 			var result any
 			switch c.Operation {
 			case "select":
-				result = selectModels(objectList(c.Args[0], "data"))
+				result = codexmodel.SelectModels(objectList(c.Args[0], "data"))
 			case "catalog":
 				result = buildCatalog(objectList(c.Args[0], "models"), objectList(c.Args[1], "data"))
 			case "tier":
-				body, alias, failure := resolveServiceTier(obj(c.Args[0]), objectList(c.Args[1], "data"))
+				body, alias, failure := codexmodel.ResolveServiceTier(obj(c.Args[0]), objectList(c.Args[1], "data"))
 				value := object{"body": body}
 				if alias.From != "" {
 					value["modelAlias"] = object{"from": alias.From, "to": alias.To}

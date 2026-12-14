@@ -118,7 +118,7 @@ func TestInstalledCodexProviderAuthentication(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		nativeExecutable += ".exe"
 	}
-	build := exec.Command("go", "build", "-o", nativeExecutable, "./cmd/kobashi")
+	build := exec.Command("go", "build", "-o", nativeExecutable, "./cmd/bifrost")
 	build.Dir = filepath.Join("..", "..")
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build native MCP probe: %v: %s", err, output)

@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 )
 
 func messageBlocks(value any) ([]any, error) {
@@ -395,7 +398,7 @@ func translateClaudeRequest(format string, request, model object) (object, error
 	system := strings.Join(texts, "\n\n")
 	out := object{"model": model["id"], "stream": request["stream"] == true}
 	supports := obj(nested(model, "capabilities", "supports"))
-	effort := chooseClaudeEffort(request, model)
+	effort := clauderoutes.ChooseEffort(request, model)
 	var err error
 	if format == "responses" {
 		out["store"] = false
@@ -407,12 +410,12 @@ func translateClaudeRequest(format string, request, model object) (object, error
 			out["reasoning"] = object{"effort": effort}
 		}
 		summary := supports["reasoning_summary"]
-		supported := summary == true || contains(stringsOf(summary), "auto") || (summary == nil && knownOpenAIReasoning(str(model["id"])))
+		supported := summary == true || contains(stringsOf(summary), "auto") || (summary == nil && clauderoutes.KnownOpenAIReasoning(str(model["id"])))
 		if nested(request, "thinking", "type") != "disabled" && effort != "" && effort != "none" && supported {
 			obj(out["reasoning"])["summary"] = "auto"
 		}
-		ad := advertisedEfforts(model)
-		canReason := knownOpenAIReasoning(str(model["id"]))
+		ad := catalog.AdvertisedEfforts(model)
+		canReason := clauderoutes.KnownOpenAIReasoning(str(model["id"]))
 		if ar := arr(ad); ar != nil {
 			canReason = len(ar) > 0
 		} else if ad != nil {
@@ -442,7 +445,7 @@ func translateClaudeRequest(format string, request, model object) (object, error
 		if format == "responses" {
 			budget = max(16, budget)
 			field = "max_output_tokens"
-		} else if knownOpenAIReasoning(str(model["id"])) {
+		} else if clauderoutes.KnownOpenAIReasoning(str(model["id"])) {
 			field = "max_completion_tokens"
 		}
 		if limit := number(nested(model, "capabilities", "limits", "max_output_tokens")); limit > 0 {
@@ -451,7 +454,7 @@ func translateClaudeRequest(format string, request, model object) (object, error
 		out[field] = budget
 	}
 	for _, key := range []string{"temperature", "top_p"} {
-		if request[key] != nil && (supports[key] == true || (supports[key] != false && !knownOpenAIReasoning(str(model["id"])))) {
+		if request[key] != nil && (supports[key] == true || (supports[key] != false && !clauderoutes.KnownOpenAIReasoning(str(model["id"])))) {
 			out[key] = request[key]
 		}
 	}

@@ -1,3 +1,5 @@
+import Cocoa
+
 func check(_ condition: @autoclosure () -> Bool, _ message: String) {
     guard condition() else {
         fputs("FAIL: \(message)\n", stderr)
@@ -28,22 +30,22 @@ final class IsolatedDelegate: AppDelegate {
 }
 let subject = IsolatedDelegate()
 subject.setUpMainMenu()
-let aboutItem = NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "About Kobashi")
+let aboutItem = NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "About Bifröst")
 check(aboutItem?.target === subject && aboutItem?.action == #selector(AppDelegate.showAbout),
       "The About menu opens the version-aware standard panel")
 let sampleBundle = ["KobashiVersion":"3.0.0-beta.3","CFBundleShortVersionString":"3.0.0","CFBundleVersion":"3.0.0","KobashiBuildDate":"2026-12-09"]
 let startingAbout = subject.aboutPanelOptions(bundleInfo: sampleBundle)
 check(startingAbout[.applicationVersion] as? String == "3.0.0-beta.3" &&
       startingAbout[.version] as? String == "" &&
-      (startingAbout[.credits] as? NSAttributedString)?.string == "xjin6 · 2026-12-09",
+      (startingAbout[.credits] as? NSAttributedString)?.string == "Based on Kobashi by xjin6 · 2026-12-09",
       "About shows the full release version and developer outside the main window")
 subject.status["version"] = "3.0.0-beta.3"
-check((subject.aboutPanelOptions(bundleInfo: sampleBundle)[.credits] as? NSAttributedString)?.string == "xjin6 · 2026-12-09",
+check((subject.aboutPanelOptions(bundleInfo: sampleBundle)[.credits] as? NSAttributedString)?.string == "Based on Kobashi by xjin6 · 2026-12-09",
       "About omits a duplicate matching core version")
 subject.status["version"] = "2.4.3"
 let mismatchAbout = subject.aboutPanelOptions(bundleInfo: sampleBundle)
 check(mismatchAbout[.applicationVersion] as? String == "3.0.0-beta.3" &&
-      (mismatchAbout[.credits] as? NSAttributedString)?.string == "xjin6 · 2026-12-09 · Core 2.4.3",
+      (mismatchAbout[.credits] as? NSAttributedString)?.string == "Based on Kobashi by xjin6 · 2026-12-09 · Core 2.4.3",
       "About identifies a different running core separately")
 subject.status.removeValue(forKey: "version")
 let service = Process()
@@ -91,9 +93,9 @@ check(subject.window.contentView?.bounds.size == NSSize(width:400,height:484) &&
 check(!subject.window.styleMask.contains(.resizable), "The window cannot be resized")
 check(subject.statusItem?.button?.title.isEmpty == true &&
       subject.statusItem?.button?.image?.isTemplate == true,
-      "The menu bar uses the adaptive Kobashi mark instead of a letter")
-check(subject.statusItem?.button?.accessibilityLabel() == "Kobashi",
-      "The Kobashi status item keeps its accessible name")
+      "The menu bar uses the adaptive Bifröst mark instead of a letter")
+check(subject.statusItem?.button?.accessibilityLabel() == "Bifröst",
+      "The Bifröst status item keeps its accessible name")
 subject.status = ["connected":true,"claudeEnabled":true,"codexEnabled":false,"grokEnabled":true,"antigravityEnabled":false,"workbuddyEnabled":true]
 subject.render()
 check((subject.controls["claude"] as? NativeButton)?.accessibilityValue() as? String == "Active" &&
@@ -159,8 +161,8 @@ check(subject.requests.count == menuRequestCount + 1 &&
       subject.status["codexEnabled"] as? Bool == true,
       "Clicking a paused provider in the menu activates its existing bridge toggle")
 check(subject.statusPlaceholder?.isHidden == true &&
-      subject.statusItem?.menu?.items.contains(where: {$0.title=="Show Kobashi"}) == true &&
-      subject.statusItem?.menu?.items.contains(where: {$0.title=="Quit Kobashi"}) == true,
+      subject.statusItem?.menu?.items.contains(where: {$0.title=="Show Bifröst"}) == true &&
+      subject.statusItem?.menu?.items.contains(where: {$0.title=="Quit Bifröst"}) == true,
       "Active rows keep the Show and Quit actions")
 subject.status = ["connected":true,"claudeEnabled":false,"codexEnabled":false,"grokEnabled":false,"antigravityEnabled":false,"workbuddyEnabled":false]
 subject.render()
@@ -349,7 +351,7 @@ if let workbuddy = subject.controls["workbuddyLaunch"] as? NativeButton {
     workbuddy.stopTransitions()
     let hoverPixels = launcherPixels(workbuddy)
     check((workbuddy.layer?.shadowOpacity ?? 0) >= 0.15 && hoverPixels != titledPixels,
-          "The WorkBuddy launcher keeps the shared hover border and blue glow")
+          "The WorkBuddy launcher keeps the shared hover border and amber glow")
     workbuddy.setHover(false)
     workbuddy.stopTransitions()
     let originalTitle = workbuddy.title
@@ -395,7 +397,7 @@ check(subject.dither.frame == .zero,
 subject.currentView="token";subject.tokenInvalid=true;subject.notice="That token isn't valid. Check you copied the whole thing."
 subject.render()
 check(subject.tokenErrorHeight==56 && subject.tokenShift==33,"The original token error panel recenters the whole form")
-check(subject.controls["connect"]?.frame.minY==217 && subject.controls["login"]?.frame.minY==306,
+check(subject.controls["connect"]?.frame.minY==201 && subject.controls["login"]?.frame.minY==306,
       "Token error keeps the shortened form fully inside the 456-point window")
 check(disconnectBorderAlpha(0)==0.24 && disconnectBorderAlpha(1)==0.60 && disconnectFillAlpha(1)==0.055,
       "Disconnect keeps a restrained default and hover border while retaining danger colour")

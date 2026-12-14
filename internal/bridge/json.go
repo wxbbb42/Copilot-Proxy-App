@@ -6,143 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
-	"strconv"
-	"strings"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/jsonx"
 )
 
 type object = map[string]any
 
-func obj(v any) object {
-	m, _ := v.(map[string]any)
-	return m
-}
-func arr(v any) []any {
-	switch a := v.(type) {
-	case []any:
-		return a
-	case []object:
-		out := make([]any, len(a))
-		for i, x := range a {
-			out[i] = x
-		}
-		return out
-	case []string:
-		out := make([]any, len(a))
-		for i, x := range a {
-			out[i] = x
-		}
-		return out
-	default:
-		return nil
-	}
-}
-func str(v any) string {
-	s, _ := v.(string)
-	return s
-}
-func number(v any) float64 {
-	switch n := v.(type) {
-	case float64:
-		return n
-	case int:
-		return float64(n)
-	case int64:
-		return float64(n)
-	case json.Number:
-		f, _ := n.Float64()
-		return f
-	case string:
-		f, _ := strconv.ParseFloat(n, 64)
-		return f
-	}
-	return 0
-}
-func nested(v any, keys ...string) any {
-	for _, k := range keys {
-		v = obj(v)[k]
-	}
-	return v
-}
-func contains(a []string, s string) bool {
-	for _, v := range a {
-		if s == v {
-			return true
-		}
-	}
-	return false
-}
-func stringsOf(v any) []string {
-	if values, ok := v.([]string); ok {
-		return append([]string{}, values...)
-	}
-	out := []string{}
-	for _, x := range arr(v) {
-		if s, ok := x.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-func clone(v object) object {
-	b, _ := json.Marshal(v)
-	var m object
-	decoder := json.NewDecoder(strings.NewReader(string(b)))
-	decoder.UseNumber()
-	_ = decoder.Decode(&m)
-	return m
-}
-func jsonBytes(v any) []byte {
-	b, _ := json.Marshal(v)
-	return b
-}
-func readOptional(path string) ([]byte, error) {
-	b, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	return b, err
-}
-func removeOptional(path string) error {
-	err := os.Remove(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
-}
-func writeAtomic(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*.tmp")
-	if err != nil {
-		return err
-	}
-	name := f.Name()
-	defer os.Remove(name)
-	if err = f.Chmod(0600); err == nil {
-		_, err = f.Write(data)
-	}
-	if err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return replaceFile(name, path)
-}
-func writeJSON(path string, data any) error {
-	b, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return err
-	}
-	return writeAtomic(path, append(b, '\n'))
-}
 func readObject(r io.Reader, limit int64) (object, error) {
 	b, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil {
@@ -169,3 +38,13 @@ func decodeObject(b []byte) (object, error) {
 	}
 	return v, nil
 }
+
+func obj(v any) object                   { return jsonx.Object(v) }
+func arr(v any) []any                    { return jsonx.Array(v) }
+func str(v any) string                   { return jsonx.String(v) }
+func number(v any) float64               { return jsonx.Number(v) }
+func nested(v any, keys ...string) any   { return jsonx.Nested(v, keys...) }
+func contains(v []string, s string) bool { return jsonx.Contains(v, s) }
+func stringsOf(v any) []string           { return jsonx.StringsOf(v) }
+func clone(v object) object              { return jsonx.Clone(v) }
+func jsonBytes(v any) []byte             { return jsonx.Bytes(v) }

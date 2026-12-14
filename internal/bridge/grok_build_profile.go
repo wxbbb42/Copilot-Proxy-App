@@ -11,6 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	grokmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/grok"
 )
 
 const (
@@ -140,7 +143,7 @@ func grokBuildPrivateConfig(source string) (string, error) {
 	}
 	quote := func(value string) string { return string(jsonBytes(value)) }
 	lines := []string{
-		"# Managed by Kobashi for the isolated Windows Grok Build profile.",
+		"# Managed by Bifröst for the isolated Windows Grok Build profile.",
 		"# The gateway key is process-local and is never stored in this file.",
 		"[kobashi]",
 		"owner = " + quote(grokBuildPrivateOwner),
@@ -234,7 +237,7 @@ func ensureGrokBuildPrivateConfig(directory, source string) (string, error) {
 		if stageErr = os.Mkdir(profile, 0700); stageErr != nil {
 			return "", stageErr
 		}
-		if stageErr = writeAtomic(filepath.Join(profile, "private-inference.toml"), []byte(content)); stageErr != nil {
+		if stageErr = configfile.WriteAtomic(filepath.Join(profile, "private-inference.toml"), []byte(content)); stageErr != nil {
 			return "", stageErr
 		}
 		if _, stageErr = os.Lstat(root); errors.Is(stageErr, os.ErrNotExist) {
@@ -276,7 +279,7 @@ func (a *App) PrepareGrokBuildProfile(ctx context.Context) (string, string, stri
 	if err != nil {
 		return "", "", "", errors.New("catalog_unavailable")
 	}
-	providers, err := grokDesktopProviders(listGrokModels(catalog))
+	providers, err := grokDesktopProviders(grokmodel.ListModels(catalog))
 	if err != nil {
 		return "", "", "", err
 	}

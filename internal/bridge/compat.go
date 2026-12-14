@@ -4,14 +4,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-)
 
-var protocolValues = map[string][]string{
-	"reasoning.context": {"auto", "current_turn", "all_turns"},
-	"reasoning.effort":  {"none", "minimal", "low", "medium", "high", "xhigh", "max"},
-	"reasoning.summary": {"none", "auto", "concise", "detailed"},
-	"text.verbosity":    {"low", "medium", "high"},
-}
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+)
 
 type constraints map[string][]string
 
@@ -21,7 +16,7 @@ var supportedValues = regexp.MustCompile(`(?i)Supported values are:\s*(.+)$`)
 var quotedValue = regexp.MustCompile("['\"‘’“”`]([^'\"‘’“”`\\r\\n]+)['\"‘’“”`]")
 
 func effortRank(s string) int {
-	if i := slices.Index(protocolValues["reasoning.effort"], s); i >= 0 {
+	if i := slices.Index(catalog.ProtocolValues["reasoning.effort"], s); i >= 0 {
 		return i
 	}
 	if s == "ultra" {
@@ -67,7 +62,7 @@ func chooseValue(field, wanted string, allowed []string) string {
 }
 func applyConstraints(body object, rules constraints) (object, bool) {
 	var out object
-	for field, values := range protocolValues {
+	for field, values := range catalog.ProtocolValues {
 		keys := strings.Split(field, ".")
 		original, ok := nested(body, keys...).(string)
 		if !ok {
@@ -165,7 +160,7 @@ func repairRequest(body, errorBody object) (object, constraints, bool) {
 	param := str(e["param"])
 	for _, pattern := range []*regexp.Regexp{unknownParameter} {
 		if m := pattern.FindStringSubmatch(message); m != nil && (param == "" || param == m[1]) {
-			_, known := protocolValues[m[1]]
+			_, known := catalog.ProtocolValues[m[1]]
 			if known && nested(body, strings.Split(m[1], ".")...) != nil {
 				rules := constraints{m[1]: nil}
 				out, changed := applyConstraints(body, rules)
@@ -199,7 +194,7 @@ func repairRequest(body, errorBody object) (object, constraints, bool) {
 		return body, nil, false
 	}
 	candidates := []string{}
-	for field, values := range protocolValues {
+	for field, values := range catalog.ProtocolValues {
 		keys := strings.Split(field, ".")
 		if str(nested(body, keys...)) != m[1] || (param != "" && param != field) {
 			continue

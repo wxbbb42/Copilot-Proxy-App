@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
 )
 
 func TestModelTransientRevalidationKeepsSuccessfulSnapshot(t *testing.T) {
@@ -85,7 +87,7 @@ func TestModelProbeCannotOverwriteNewerRequestEvidence(t *testing.T) {
 					t.Fatal("old in-flight success restored revoked access")
 				}
 			} else {
-				if len(visible) != 1 || len(efforts(visible[0])) != 1 || efforts(visible[0])[0] != "low" {
+				if len(visible) != 1 || len(catalog.Efforts(visible[0])) != 1 || catalog.Efforts(visible[0])[0] != "low" {
 					t.Fatal("old probe erased learned constraint", visible)
 				}
 			}

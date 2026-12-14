@@ -49,9 +49,9 @@ trap 'exit 143' TERM
 xcrun --toolchain XcodeDefault swift \
   -module-cache-path "$icon_scratch_dir/swift-cache" \
   "$icon_repo_root/macos/icon.swift" \
-  "$icon_repo_root/assets/kobashi-icon.png" "$icon_review_dir/native.iconset"
+  "$icon_repo_root/assets/bifrost.png" "$icon_review_dir/native.iconset"
 
-icon_reference_args=("$icon_repo_root/assets/kobashi-icon.png" "$icon_review_dir/native.iconset" "$icon_review_dir")
+icon_reference_args=("$icon_repo_root/assets/bifrost.png" "$icon_review_dir/native.iconset" "$icon_review_dir")
 if [ "$#" -eq 2 ]; then
   icon_reference_args+=(--before "$2")
 fi

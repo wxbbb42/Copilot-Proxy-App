@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	agymodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/antigravity"
 )
 
 func antigravitySearchHelperModel() object {
@@ -142,7 +144,7 @@ func TestAntigravityHostedSearchBothWireProtocols(t *testing.T) {
 }
 
 func TestAntigravitySearchRecognitionIsNarrow(t *testing.T) {
-	route := antigravityModels([]object{antigravityTestModel()})[0]
+	route := agymodel.Models([]object{antigravityTestModel()})[0]
 	raw := []object{antigravityTestModel(), antigravitySearchHelperModel()}
 	ordinary := object{"model": route.ID, "messages": []any{object{"role": "system", "content": "summarize"}, object{"role": "user", "content": "query"}}}
 	if plan, err := planAntigravitySearch(ordinary, route, raw, true, ""); err != nil || plan != nil {
@@ -202,7 +204,7 @@ func TestAntigravitySearchRecognitionIsNarrow(t *testing.T) {
 }
 
 func TestAntigravitySearchResultFallsBackToVerifiedResults(t *testing.T) {
-	route := antigravityModels([]object{antigravityTestModel()})[0]
+	route := agymodel.Models([]object{antigravityTestModel()})[0]
 	plan := &antigravitySearchPlan{Query: "fixture query", Native: true}
 	answer := object{
 		"id": "response",

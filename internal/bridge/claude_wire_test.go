@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 )
 
 func TestClaudeWireNativeJSONPreservesToolParameters(t *testing.T) {
@@ -18,7 +20,7 @@ func TestClaudeWireNativeJSONPreservesToolParameters(t *testing.T) {
 		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(reply))}, nil
 	})
 	prepareServiceApp(app, []object{model})
-	request := object{"model": buildClaudeRoutes([]object{model})[0].ID, "messages": []any{object{"role": "user", "content": "Find it"}}}
+	request := object{"model": clauderoutes.BuildRoutes([]object{model})[0].ID, "messages": []any{object{"role": "user", "content": "Find it"}}}
 	got := callClaude(app, "/v1/messages", request, "")
 	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"record":9007199254740993`) {
 		t.Fatalf("native tool parameter changed: %d %s", got.Code, got.Body.String())

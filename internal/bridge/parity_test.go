@@ -7,6 +7,12 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/responses"
+
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
+	codexmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/codex"
 )
 
 func fixtureValue(v any) any {
@@ -45,18 +51,18 @@ func objectList(v any, key string) []object {
 func canonicalSSE(t *testing.T, data string) []any {
 	t.Helper()
 	out := []any{}
-	if err := readSSE(strings.NewReader(data), func(e sseEvent) error {
-		value, _ := e.data()
+	if err := sse.Read(strings.NewReader(data), func(e sse.Event) error {
+		value, _ := e.Data()
 		if value != nil {
 			lines := []string{}
-			for _, line := range e.lines {
+			for _, line := range e.Lines {
 				if !strings.HasPrefix(line, "data:") {
 					lines = append(lines, line)
 				}
 			}
-			out = append(out, object{"lines": lines, "data": value, "separator": e.separator})
+			out = append(out, object{"lines": lines, "data": value, "separator": e.Separator})
 		} else {
-			out = append(out, object{"lines": e.lines, "separator": e.separator})
+			out = append(out, object{"lines": e.Lines, "separator": e.Separator})
 		}
 		return nil
 	}); err != nil {
@@ -92,6 +98,8 @@ func TestExistingBehaviorParity(t *testing.T) {
 			expected := f.Expected
 			switch f.Operation {
 			case "injectCodexConfig":
+				// Keep the legacy fixture intact apart from our provider display name.
+				expected = strings.Replace(str(expected), `name = "Kobashi"`, `name = "Bifröst"`, 1)
 				opts := obj(arg(2))
 				mcp := obj(opts["imageMcp"])
 				result = injectConfigOptions(str(arg(0)), int(number(arg(1))), str(opts["modelCatalogPath"]), opts["chatgptAuth"] == true, str(mcp["command"]), stringsOf(mcp["args"]))
@@ -110,9 +118,9 @@ func TestExistingBehaviorParity(t *testing.T) {
 				}
 				result = managedAuth(source)
 			case "selectCopilotOpenAIModels":
-				result = selectModels(objectList(arg(0), "data"))
+				result = codexmodel.SelectModels(objectList(arg(0), "data"))
 			case "getCopilotReasoningEfforts":
-				result = efforts(obj(arg(0)))
+				result = catalog.Efforts(obj(arg(0)))
 			case "buildKobashiModelCatalog":
 				models := objectList(arg(1), "data")
 				// Catalog fixtures describe already verified capabilities.
@@ -131,7 +139,7 @@ func TestExistingBehaviorParity(t *testing.T) {
 				body := obj(arg(0))
 				for _, m := range objectList(options["copilotModels"], "data") {
 					if m["id"] == body["model"] {
-						if values := efforts(m); len(values) > 0 {
+						if values := catalog.Efforts(m); len(values) > 0 {
 							rules["reasoning.effort"] = values
 						}
 					}
@@ -156,7 +164,7 @@ func TestExistingBehaviorParity(t *testing.T) {
 				result = modelUnavailable(int(number(arg(0))), obj(fixtureValue(arg(1))))
 			case "responsesSSE":
 				var b bytes.Buffer
-				if err := normalizeSSE(strings.NewReader(str(arg(0))), &b, func(object) {}); err != nil {
+				if err := responses.Normalize(strings.NewReader(str(arg(0))), &b, func(object) {}); err != nil {
 					t.Fatal(err)
 				}
 				result = canonicalSSE(t, b.String())

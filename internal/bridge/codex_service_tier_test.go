@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/responses"
+	codexmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/codex"
 )
 
 func fastPair(id string) []object {
@@ -44,10 +47,10 @@ func TestFastCandidatesAreAccountScopedExactSiblings(t *testing.T) {
 	unrelated := compatibleModel("gpt-6-astra-fast-fast")
 	unrelated["vendor"] = "Experimental"
 	all := append(append([]object{}, pair...), extra, unrelated)
-	if got := selectModels(all); len(got) != 2 {
+	if got := codexmodel.SelectModels(all); len(got) != 2 {
 		t.Fatal("overbroad experimental exception", got)
 	}
-	if got := selectModels(pair[1:]); len(got) != 0 {
+	if got := codexmodel.SelectModels(pair[1:]); len(got) != 0 {
 		t.Fatal("orphan experimental Fast accepted")
 	}
 	for _, field := range []string{"policy", "endpoint", "picker", "streaming", "tools"} {
@@ -64,7 +67,7 @@ func TestFastCandidatesAreAccountScopedExactSiblings(t *testing.T) {
 		case "tools":
 			obj(nested(bad, "capabilities", "supports"))["tool_calls"] = false
 		}
-		if got := findFastModel(str(pair[0]["id"]), []object{pair[0], bad}); got != nil {
+		if got := codexmodel.FindFastModel(str(pair[0]["id"]), []object{pair[0], bad}); got != nil {
 			t.Fatal("ineligible Fast chosen", field)
 		}
 	}
@@ -80,10 +83,10 @@ func TestFastSwitchPreservesAllBaseCapabilities(t *testing.T) {
 		default:
 			obj(nested(pair[1], "capabilities", "limits"))[field] = 1
 		}
-		if findFastModel("o3", pair) != nil {
+		if codexmodel.FindFastModel("o3", pair) != nil {
 			t.Fatal("Fast loses base capability", field)
 		}
-		if findFastModel("o3-fast", pair) == nil {
+		if codexmodel.FindFastModel("o3-fast", pair) == nil {
 			t.Fatal("explicit endpoint must use its own capacity", field)
 		}
 	}
@@ -94,7 +97,7 @@ func TestServiceTierResolutionPreservesPayloadAndIdentity(t *testing.T) {
 		for _, tier := range []any{nil, "default", "auto", "fast", "priority", "flex", false, object{"bad": true}} {
 			body := object{"model": id, "service_tier": tier, "input": []any{object{"role": "user", "content": "keep"}}, "tools": []any{object{"name": "read"}}, "max_output_tokens": 1234, "reasoning": object{"effort": "max"}, "future_field": object{"value": json.Number("9007199254740993")}}
 			before := jsonBytes(body)
-			got, alias, failure := resolveServiceTier(body, pair)
+			got, alias, failure := codexmodel.ResolveServiceTier(body, pair)
 			expectedFailure := tier != nil && tier != "default" && tier != "auto" && tier != "fast" && tier != "priority"
 			if expectedFailure {
 				if failure == nil {
@@ -109,7 +112,7 @@ func TestServiceTierResolutionPreservesPayloadAndIdentity(t *testing.T) {
 			delete(want, "service_tier")
 			if tier == "priority" || tier == "fast" {
 				want["model"] = id + "-fast"
-				if alias != (modelAlias{id + "-fast", id}) {
+				if alias != (responses.ModelAlias{From: id + "-fast", To: id}) {
 					t.Fatal(alias)
 				}
 			}
@@ -117,16 +120,16 @@ func TestServiceTierResolutionPreservesPayloadAndIdentity(t *testing.T) {
 				t.Fatal("payload mutated", got, want)
 			}
 		}
-		if _, _, failure := resolveServiceTier(object{"model": id, "service_tier": "priority"}, pair[:1]); failure == nil {
+		if _, _, failure := codexmodel.ResolveServiceTier(object{"model": id, "service_tier": "priority"}, pair[:1]); failure == nil {
 			t.Fatal("unavailable Fast silently downgraded")
 		}
 		unverified := clone(pair[1])
 		delete(unverified, "kobashi_verified")
-		if _, _, failure := resolveServiceTier(object{"model": id, "service_tier": "priority"}, []object{pair[0], unverified}); failure == nil {
+		if _, _, failure := codexmodel.ResolveServiceTier(object{"model": id, "service_tier": "priority"}, []object{pair[0], unverified}); failure == nil {
 			t.Fatal("unverified Fast routed")
 		}
-		got, alias, failure := resolveServiceTier(object{"model": id + "-fast", "input": "direct"}, pair)
-		if failure != nil || got["model"] != id+"-fast" || alias != (modelAlias{id, id + "-fast"}) {
+		got, alias, failure := codexmodel.ResolveServiceTier(object{"model": id + "-fast", "input": "direct"}, pair)
+		if failure != nil || got["model"] != id+"-fast" || alias != (responses.ModelAlias{From: id, To: id + "-fast"}) {
 			t.Fatal("direct Fast identity", got, alias, failure)
 		}
 	}
@@ -192,9 +195,9 @@ func TestImageToolInstructionsPreserveNativeShape(t *testing.T) {
 			if template {
 				record = object{"model_messages": object{"instructions_template": text, "other": "keep"}}
 			}
-			addImageToolInstructions(record)
+			codexmodel.AddImageToolInstructions(record)
 			first := jsonBytes(record)
-			addImageToolInstructions(record)
+			codexmodel.AddImageToolInstructions(record)
 			if !bytes.Equal(jsonBytes(record), first) {
 				t.Fatal("instructions duplicated")
 			}
@@ -283,7 +286,7 @@ func TestFastCacheSurvivesRestartWithoutCrossAccountLeak(t *testing.T) {
 	}
 	defer b.Stop()
 	b.models.setAccount("account")
-	if len(b.models.visible()) != 2 || findFastModel("gpt-6-astra", b.models.visible()) == nil {
+	if len(b.models.visible()) != 2 || codexmodel.FindFastModel("gpt-6-astra", b.models.visible()) == nil {
 		t.Fatal("paired experimental model lost in cache")
 	}
 	b.models.setAccount("another-account")

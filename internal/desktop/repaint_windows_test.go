@@ -20,7 +20,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/xjin6/kobashi/internal/bridge"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/bridge"
 )
 
 func isolatedPaintWindow(t testing.TB, dpi int) *Window {
@@ -39,7 +39,7 @@ func isolatedPaintWindow(t testing.TB, dpi int) *Window {
 	manifest := filepath.Join(t.TempDir(), "controls.manifest")
 	if err := os.WriteFile(manifest, []byte(`<?xml version="1.0" encoding="UTF-8"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-<assemblyIdentity type="win32" name="Kobashi.Isolated.UI" version="1.0.0.0"/>
+<assemblyIdentity type="win32" name="Bifröst.Isolated.UI" version="1.0.0.0"/>
 <dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="amd64" publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency>
 </assembly>`), 0600); err != nil {
 		t.Fatal(err)
@@ -74,13 +74,13 @@ func isolatedPaintWindow(t testing.TB, dpi int) *Window {
 	t.Cleanup(func() { active = nil })
 	w.fonts()
 	w.updateIcons()
-	class := windowClass{Procedure: syscall.NewCallback(windowProc), Icon: w.icon, SmallIcon: w.smallIcon, Cursor: proc("LoadCursorW", 0, 32512), Name: wide("KobashiIsolatedPaintTest")}
+	class := windowClass{Procedure: syscall.NewCallback(windowProc), Icon: w.icon, SmallIcon: w.smallIcon, Cursor: proc("LoadCursorW", 0, 32512), Name: wide("BifröstIsolatedPaintTest")}
 	class.Size = uint32(unsafe.Sizeof(class))
 	if proc("RegisterClassExW", uintptr(unsafe.Pointer(&class))) == 0 {
 		t.Fatal("register isolated class")
 	}
 	t.Cleanup(func() { proc("UnregisterClassW", uintptr(unsafe.Pointer(class.Name)), 0) })
-	w.Handle = proc("CreateWindowExW", 0, uintptr(unsafe.Pointer(class.Name)), uintptr(unsafe.Pointer(wide("Kobashi · isolated Windows preview"))), 0x02ca0000, 80, 80, 400, dashboardHeight, 0, 0, 0, 0)
+	w.Handle = proc("CreateWindowExW", 0, uintptr(unsafe.Pointer(class.Name)), uintptr(unsafe.Pointer(wide("Bifröst · isolated Windows preview"))), 0x02ca0000, 80, 80, 400, dashboardHeight, 0, 0, 0, 0)
 	if w.Handle == 0 {
 		t.Fatal("create isolated window")
 	}
@@ -190,23 +190,23 @@ func TestWindowsTrayBridgeMenuStates(t *testing.T) {
 			info.Length = uint32(len(name))
 			info.Size = uint32(unsafe.Sizeof(info))
 			if proc("GetMenuItemInfoW", menu, uintptr(row.id), 0, uintptr(unsafe.Pointer(&info))) == 0 {
-				t.Fatal("missing bridge row", row.title)
+				t.Fatal("missing bridge row", row.Name)
 			}
-			if syscall.UTF16ToString(name) != row.title {
-				t.Fatal("lost native menu label", row.title, syscall.UTF16ToString(name))
+			if syscall.UTF16ToString(name) != row.Name {
+				t.Fatal("lost native menu label", row.Name, syscall.UTF16ToString(name))
 			}
 			actionable := w.trayConnected() && !w.busy
 			if (info.State&3 == 0) != actionable {
-				t.Fatal("incorrect menu action state", state, row.title)
+				t.Fatal("incorrect menu action state", state, row.Name)
 			}
-			if (info.State&8 != 0) != (w.trayConnected() && w.status[row.field] == true) {
-				t.Fatal("incorrect checked state", row.title)
+			if (info.State&8 != 0) != (w.trayConnected() && w.status[row.Enabled()] == true) {
+				t.Fatal("incorrect checked state", row.Name)
 			}
 		}
 		about := menuItemInfo{Mask: 0x40}
 		name := make([]uint16, 32)
 		about.Text, about.Length, about.Size = &name[0], uint32(len(name)), uint32(unsafe.Sizeof(about))
-		if proc("GetMenuItemInfoW", menu, trayAboutID, 0, uintptr(unsafe.Pointer(&about))) == 0 || syscall.UTF16ToString(name) != "About Kobashi" {
+		if proc("GetMenuItemInfoW", menu, trayAboutID, 0, uintptr(unsafe.Pointer(&about))) == 0 || syscall.UTF16ToString(name) != "About Bifröst" {
 			t.Fatal("tray menu lost the About entry")
 		}
 		proc("DestroyMenu", menu)
@@ -271,27 +271,27 @@ func TestWindowsAppearanceRespondsBeforePersistenceAndRollsBackFailure(t *testin
 func TestWindowsProviderLaunchersFollowTheirBridgeToggles(t *testing.T) {
 	w := isolatedPaintWindow(t, 96)
 	for _, row := range dashboardBridges {
-		w.status[row.supportField] = true
-		w.status[row.field] = false
+		w.status[row.Support] = true
+		w.status[row.Enabled()] = false
 	}
 	w.render()
 	for _, row := range dashboardBridges {
 		if proc("IsWindowEnabled", w.control(row.openID)) != 0 {
-			t.Fatalf("%s launcher is clickable while its bridge is off", row.name)
+			t.Fatalf("%s launcher is clickable while its bridge is off", row.Name)
 		}
 	}
 
 	for _, activeRow := range dashboardBridges {
-		w.status[activeRow.field] = true
+		w.status[activeRow.Enabled()] = true
 		w.render()
 		for _, row := range dashboardBridges {
 			want := row.openID == activeRow.openID
 			got := proc("IsWindowEnabled", w.control(row.openID)) != 0
 			if got != want {
-				t.Fatalf("active=%s launcher=%s enabled=%t want=%t", activeRow.name, row.name, got, want)
+				t.Fatalf("active=%s launcher=%s enabled=%t want=%t", activeRow.Name, row.Name, got, want)
 			}
 		}
-		w.status[activeRow.field] = false
+		w.status[activeRow.Enabled()] = false
 	}
 }
 
@@ -319,16 +319,16 @@ func TestWindowsTrayActionsUseExistingToggleAPI(t *testing.T) {
 		case e := <-w.events:
 			w.accept(e)
 		case <-time.After(5 * time.Second):
-			t.Fatal("tray toggle did not complete", row.title)
+			t.Fatal("tray toggle did not complete", row.Name)
 		}
-		if path := <-calls; path != "/api/toggle-"+strings.ToLower(row.title) {
+		if path := <-calls; path != "/api/toggle-"+strings.ToLower(row.Name) {
 			t.Fatal("wrong route", path)
 		}
 		if proc("IsWindowVisible", w.Handle) != 0 {
 			t.Fatal("tray action unexpectedly opened dashboard")
 		}
-		if w.status[row.field] != (row.field == "grokEnabled" || row.field == "antigravityEnabled") {
-			t.Fatal("confirmed state not reflected", row.title)
+		if w.status[row.Enabled()] != (row.Enabled() == "grokEnabled" || row.Enabled() == "antigravityEnabled") {
+			t.Fatal("confirmed state not reflected", row.Name)
 		}
 	}
 	w.status["connected"] = false
@@ -375,7 +375,7 @@ func TestWindowsInteractivePreview(t *testing.T) {
 	if err := w.addTray(); err != nil {
 		t.Fatal(err)
 	}
-	proc("SetWindowTextW", w.Handle, uintptr(unsafe.Pointer(wide("Kobashi · isolated Windows preview"))))
+	proc("SetWindowTextW", w.Handle, uintptr(unsafe.Pointer(wide("Bifröst · isolated Windows preview"))))
 	w.render()
 	deadline := time.Now().Add(5 * time.Minute)
 	fmt.Println("Isolated Windows preview ready; auto-closes in five minutes.")

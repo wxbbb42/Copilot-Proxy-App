@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
 )
 
 const imageRequestLimit = 128 << 20
@@ -192,7 +194,7 @@ func (a *App) imageGateway(w http.ResponseWriter, r *http.Request) {
 			fail(502, "image_gateway_error", "Unable to authenticate image generation.")
 			return
 		}
-		h := headers(bearer)
+		h := copilot.Headers(bearer)
 		if turn := r.Header.Get("X-Codex-Image-Turn-Id"); turn != "" {
 			h.Set("X-Codex-Image-Turn-Id", turn)
 		}

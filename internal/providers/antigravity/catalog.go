@@ -1,48 +1,48 @@
-package bridge
+package antigravity
+
+import (
+	"errors"
+	"sort"
+	"strings"
+
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/jsonx"
+)
 
 // Enterprise Gateway model fields and the @effort/display-name convention are
 // adapted from CC Switch (MIT), live/project/agy.rs. See THIRD_PARTY_NOTICES.md.
 
-import (
-	"errors"
-	"regexp"
-	"sort"
-	"strings"
-)
-
-var antigravityModelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
-
-type antigravityModel struct {
+type Model struct {
 	ID, Name, Effort, Endpoint string
 	Model                      object
 	Context, Input, Output     int
 }
 
-func antigravityModels(raw []object) []antigravityModel {
-	out := []antigravityModel{}
+func Models(raw []object) []Model {
+	out := []Model{}
 	seen := map[string]bool{}
 	for _, m := range raw {
-		id := str(m["id"])
-		if seen[id] || !antigravityModelID.MatchString(id) || !strings.HasPrefix(strings.ToLower(id), "gemini-") {
+		id := jsonx.String(m["id"])
+		if seen[id] || !catalog.ValidID.MatchString(id) || !strings.HasPrefix(strings.ToLower(id), "gemini-") {
 			continue
 		}
-		if vendor := strings.ToLower(str(m["vendor"])); vendor != "google" {
+		if vendor := strings.ToLower(jsonx.String(m["vendor"])); vendor != "google" {
 			continue
 		}
-		if nested(m, "capabilities", "type") != "chat" || nested(m, "capabilities", "supports", "streaming") != true || nested(m, "capabilities", "supports", "tool_calls") != true {
+		if jsonx.Nested(m, "capabilities", "type") != "chat" || jsonx.Nested(m, "capabilities", "supports", "streaming") != true || jsonx.Nested(m, "capabilities", "supports", "tool_calls") != true {
 			continue
 		}
 		if picker, ok := m["model_picker_enabled"]; ok && picker != true {
 			continue
 		}
-		if policy := str(nested(m, "policy", "state")); policy != "" && policy != "enabled" {
+		if policy := jsonx.String(jsonx.Nested(m, "policy", "state")); policy != "" && policy != "enabled" {
 			continue
 		}
-		if internalModel.MatchString(id + " " + str(m["name"]) + " " + str(m["description"])) {
+		if catalog.InternalModel.MatchString(id + " " + jsonx.String(m["name"]) + " " + jsonx.String(m["description"])) {
 			continue
 		}
 		endpoint := ""
-		for _, p := range stringsOf(m["supported_endpoints"]) {
+		for _, p := range jsonx.StringsOf(m["supported_endpoints"]) {
 			if p == "/chat/completions" || p == "/v1/chat/completions" {
 				endpoint = p
 				break
@@ -51,9 +51,9 @@ func antigravityModels(raw []object) []antigravityModel {
 		if endpoint == "" {
 			continue
 		}
-		context := copilotTokenLimit(m, false, "max_context_window_tokens", "max_prompt_tokens")
-		input := copilotTokenLimit(m, false, "max_prompt_tokens", "max_context_window_tokens")
-		output := copilotTokenLimit(m, false, "max_output_tokens")
+		context := catalog.TokenLimit(m, false, "max_context_window_tokens", "max_prompt_tokens")
+		input := catalog.TokenLimit(m, false, "max_prompt_tokens", "max_context_window_tokens")
+		output := catalog.TokenLimit(m, false, "max_output_tokens")
 		// agy requires a usable input budget (context >= 2 * output). Never
 		// invent a window for a newly discovered model with missing limits.
 		if context <= 0 || input <= 0 || output <= 0 {
@@ -63,15 +63,15 @@ func antigravityModels(raw []object) []antigravityModel {
 		if output <= 0 {
 			continue
 		}
-		name := str(m["name"])
+		name := jsonx.String(m["name"])
 		if name == "" {
 			name = id
 		}
-		base := antigravityModel{ID: id, Name: name, Endpoint: endpoint, Model: m, Context: context, Input: input, Output: output}
-		levels := stringsOf(advertisedEfforts(m))
+		base := Model{ID: id, Name: name, Endpoint: endpoint, Model: m, Context: context, Input: input, Output: output}
+		levels := jsonx.StringsOf(catalog.AdvertisedEfforts(m))
 		added := false
 		for _, level := range []string{"low", "medium", "high", "xhigh", "max"} {
-			if !contains(levels, level) {
+			if !jsonx.Contains(levels, level) {
 				continue
 			}
 			variant := base
@@ -90,12 +90,12 @@ func antigravityModels(raw []object) []antigravityModel {
 		if out[i].Model["id"] == out[j].Model["id"] {
 			return false
 		}
-		return claudeNaturalDescending(str(out[i].Model["id"]), str(out[j].Model["id"]))
+		return catalog.NaturalDescending(jsonx.String(out[i].Model["id"]), jsonx.String(out[j].Model["id"]))
 	})
 	return out
 }
 
-func antigravityConfigModels(models []antigravityModel, protocol string) (object, error) {
+func ConfigModels(models []Model, protocol string) (object, error) {
 	if len(models) == 0 {
 		return nil, errors.New("no_antigravity_models")
 	}
@@ -104,7 +104,7 @@ func antigravityConfigModels(models []antigravityModel, protocol string) (object
 	first := models[0].Model["id"]
 	for _, m := range models {
 		entry := object{"modelId": m.ID, "displayName": m.Name, "maxTokens": m.Context, "maxOutputTokens": m.Output}
-		if protocol == "genai" && nested(m.Model, "capabilities", "supports", "vision") == true {
+		if protocol == "genai" && jsonx.Nested(m.Model, "capabilities", "supports", "vision") == true {
 			entry["supportsImages"] = true
 		}
 		if m.Effort != "" {
@@ -118,11 +118,11 @@ func antigravityConfigModels(models []antigravityModel, protocol string) (object
 	return object{"defaultModelId": defaultID, "list": list}, nil
 }
 
-func antigravityPublicModel(m antigravityModel) object {
+func PublicModel(m Model) object {
 	return object{"name": "models/" + m.ID, "displayName": m.Name, "inputTokenLimit": m.Input, "outputTokenLimit": m.Output, "thinking": m.Effort != "", "supportedGenerationMethods": []string{"generateContent", "streamGenerateContent", "countTokens"}}
 }
 
-func resolveAntigravityModel(models []antigravityModel, id string) *antigravityModel {
+func ResolveModel(models []Model, id string) *Model {
 	for i := range models {
 		if models[i].ID == id {
 			return &models[i]
@@ -131,12 +131,14 @@ func resolveAntigravityModel(models []antigravityModel, id string) *antigravityM
 	// Retain the exact base ID for an existing conversation; aliases remain
 	// an explicit effort selection, never an arbitrary cross-model fallback.
 	for _, m := range models {
-		if str(m.Model["id"]) == id {
+		if jsonx.String(m.Model["id"]) == id {
 			m.ID = id
-			m.Name = str(m.Model["name"])
+			m.Name = jsonx.String(m.Model["name"])
 			m.Effort = ""
 			return &m
 		}
 	}
 	return nil
 }
+
+type object = map[string]any

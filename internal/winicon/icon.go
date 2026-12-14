@@ -9,45 +9,42 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"sync"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/assets"
 )
 
-// Render draws the existing kobashi.svg stroke with its original 298:380
-// aspect ratio, fitted to a full-size Windows rounded tile. Supersampling
-// gives even the 16/20/24-pixel shell icons proper fractional edge coverage.
+// The Dock, dashboard and Windows shell share the same vector-derived master.
+var master = sync.OnceValue(func() image.Image {
+	im, err := png.Decode(bytes.NewReader(assets.Artwork))
+	if err != nil {
+		panic(err)
+	}
+	return im
+})
+
 func Render(size int) *image.NRGBA {
 	im := image.NewNRGBA(image.Rect(0, 0, size, size))
-	const samples = 4
-	segment := func(x, y, ax, ay, bx, by float64) float64 {
-		dx, dy := bx-ax, by-ay
-		t := max(0, min(1, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)))
-		return math.Hypot(x-ax-t*dx, y-ay-t*dy)
-	}
+	source := master()
+	// Average premultiplied samples so the curved corners remain transparent.
+	samples := max(4, 512/size)
 	for y := 0; y < size; y++ {
 		for x := 0; x < size; x++ {
-			var r, g, b, a float64
+			var r, g, b, a uint64
 			for sy := 0; sy < samples; sy++ {
 				for sx := 0; sx < samples; sx++ {
-					px, py := (float64(x)+(float64(sx)+.5)/samples)/float64(size), (float64(y)+(float64(sy)+.5)/samples)/float64(size)
-					qx, qy := math.Abs(px-.5)-.28, math.Abs(py-.5)-.28
-					if math.Hypot(max(qx, 0), max(qy, 0))+min(max(qx, qy), 0)-.22 > 0 {
-						continue
-					}
-					red, green, blue := 255.0, 255.0, 255.0
-					// The mark is 68% of tile height, preserving the source stroke
-					// geometry and a small optical shift toward its open side.
-					xv, yv := (px-.48)*380/.68+249, (py-.5)*380/.68+256
-					if min(segment(xv, yv, 144, 256, 368, 96), segment(xv, yv, 144, 256, 368, 416)) <= 30 {
-						t := max(0, min(1, ((xv-100)*298+(yv-66)*380)/(298*298+380*380)))
-						red, green, blue = 88+(163-88)*t, 166+(113-166)*t, 255+(247-255)*t
-					}
-					r += red
-					g += green
-					b += blue
-					a++
+					px := (2*(x*samples+sx) + 1) * source.Bounds().Dx() / (2 * size * samples)
+					py := (2*(y*samples+sy) + 1) * source.Bounds().Dy() / (2 * size * samples)
+					rr, gg, bb, aa := source.At(px, py).RGBA()
+					r += uint64(rr)
+					g += uint64(gg)
+					b += uint64(bb)
+					a += uint64(aa)
 				}
 			}
-			if a > 0 {
-				im.SetNRGBA(x, y, color.NRGBA{uint8(math.Round(r / a)), uint8(math.Round(g / a)), uint8(math.Round(b / a)), uint8(math.Round(a * 255 / (samples * samples)))})
+			if a != 0 {
+				channel := func(v uint64) uint8 { return uint8((v*255 + a/2) / a) }
+				im.SetNRGBA(x, y, color.NRGBA{channel(r), channel(g), channel(b), uint8(math.Round(float64(a) / float64(257*samples*samples)))})
 			}
 		}
 	}

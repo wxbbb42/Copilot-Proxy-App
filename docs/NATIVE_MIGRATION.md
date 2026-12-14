@@ -4,7 +4,7 @@ The native implementation targets the behavior of **Kobashi v2.4.3**, source
 baseline `52b60cc`. The existing JavaScript implementation remains a development
 reference during migration; it is not part of the native application's runtime.
 
-The current native source and public release is **3.1.1**. Release status and
+The current development tree is [Bifröst](ARCHITECTURE.md). Release status and
 artifact verification are recorded in the feature ledger.
 Go 1.26 requires macOS 12 or newer on Apple Silicon. Windows remains Windows
 10/11 x64. Kobashi 3.0.0 is the final Intel-compatible release. Older macOS
@@ -45,7 +45,7 @@ path so AppKit cannot overlay a selectable field editor on custom text. Requeste
 Quit completes without modal child-exit alerts; unexpected exits remain visible
 inside the window and detailed cleanup failures remain in the native log.
 
-Mac packaging produces one Apple Silicon app and `Kobashi-macOS.zip`. Intel and
+Mac packaging produces one Apple Silicon app and `Bifrost-macOS.zip`. Intel and
 Universal packages described below are historical.
 Dock icon generation preserves the source's 804×1024 proportions, thumbnailing to
 518×660 inside the original 1024 composition instead of stretching it to a square.
@@ -123,7 +123,7 @@ The Antigravity source addition implements the shared bridge and both supported
 native UIs. Windows native checks and an
 official agy 1.5.25 CLI in an isolated home cover model discovery, streaming and
 real file/image tool round trips against mock Copilot responses. Native Google
-credentials and the installed personal profile are untouched. Kobashi launches a
+credentials and the installed personal profile are untouched. Bifröst launches a
 second Electron `--user-data-dir` with a separate HOME and `.gemini` for Enterprise
 Gateway; both Desktop profiles were run together on Windows. The previous
 conversation-API and CLI checks did not verify an answer from Desktop's main

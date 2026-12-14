@@ -339,7 +339,7 @@ func injectConfigOptions(source string, port int, catalog string, nativeAuth boo
 	if !nativeAuth {
 		auth = `env_key = "OPENAI_API_KEY"`
 	}
-	block := fmt.Sprintf("[model_providers.kobashi]%sname = \"Kobashi\"%sbase_url = \"http://127.0.0.1:%d/v1\"%s%s%swire_api = \"responses\"", nl, nl, port, nl, auth, nl)
+	block := fmt.Sprintf("[model_providers.kobashi]%sname = \"Bifröst\"%sbase_url = \"http://127.0.0.1:%d/v1\"%s%s%swire_api = \"responses\"", nl, nl, port, nl, auth, nl)
 	if imageCommand != "" && !imageConflict {
 		args := []string{}
 		for _, arg := range imageArgs {

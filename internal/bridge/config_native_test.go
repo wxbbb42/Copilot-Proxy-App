@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
 func TestImageMCPConfigOwnership(t *testing.T) {
@@ -63,14 +65,14 @@ func TestNativeAuthPreferenceAndRecoveryBackup(t *testing.T) {
 		t.Fatal(native, err)
 	}
 	for _, invalid := range []string{`{}`, `{"enabled":"false"}`, `null`, `[]`} {
-		if err := writeAtomic(a.path("codex-native-auth.json"), []byte(invalid)); err != nil {
+		if err := configfile.WriteAtomic(a.path("codex-native-auth.json"), []byte(invalid)); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := a.nativeAuthPreference(); err == nil {
 			t.Fatal("invalid preference accepted", invalid)
 		}
 	}
-	if err := writeJSON(a.path("codex-native-auth.json"), object{"enabled": false}); err != nil {
+	if err := configfile.WriteJSON(a.path("codex-native-auth.json"), object{"enabled": false}); err != nil {
 		t.Fatal(err)
 	}
 	if native, err := a.nativeAuthPreference(); err != nil || native {
@@ -78,7 +80,7 @@ func TestNativeAuthPreferenceAndRecoveryBackup(t *testing.T) {
 	}
 	path := filepath.Join(a.options.CodexHome, "auth.json")
 	baseline := []byte(`{"OPENAI_API_KEY":"user-key","metadata":"keep"}`)
-	if err := writeAtomic(path, baseline); err != nil {
+	if err := configfile.WriteAtomic(path, baseline); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.injectLegacyAuth(); err != nil {

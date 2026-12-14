@@ -9,9 +9,13 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
+	grokmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/grok"
 )
 
-func serviceRouteObject(route claudeRoute) object {
+func serviceRouteObject(route clauderoutes.Route) object {
 	v := object{"id": route.ID, "name": route.Name, "model": route.Model, "format": route.Format, "path": route.Path, "supports1m": route.Supports1M}
 	if route.BehavesAs != "" {
 		v["behavesAs"] = route.BehavesAs
@@ -66,8 +70,8 @@ func canonicalServiceValue(value any) any {
 }
 func serviceStreamEvents(text string) []any {
 	out := []any{}
-	_ = readSSE(strings.NewReader(text), func(e sseEvent) error {
-		v, _ := e.data()
+	_ = sse.Read(strings.NewReader(text), func(e sse.Event) error {
+		v, _ := e.Data()
 		if v != nil {
 			out = append(out, v)
 		}
@@ -92,17 +96,17 @@ func TestServiceBehaviorMatchesV243JavaScript(t *testing.T) {
 			switch fixture["kind"] {
 			case "routes":
 				routes := []any{}
-				for _, r := range buildClaudeRoutes(serviceRawModels(input)) {
+				for _, r := range clauderoutes.BuildRoutes(serviceRawModels(input)) {
 					routes = append(routes, serviceRouteObject(r))
 				}
 				got = routes
 			case "resolve":
-				route := resolveClaudeRoute(buildClaudeRoutes(serviceRawModels(input)), str(input["requested"]))
+				route := clauderoutes.ResolveRoute(clauderoutes.BuildRoutes(serviceRawModels(input)), str(input["requested"]))
 				if route != nil {
 					got = serviceRouteObject(*route)
 				}
 			case "list":
-				listing := listClaudeRouteModels(buildClaudeRoutes(serviceRawModels(input)), input["desktop"] == true)
+				listing := clauderoutes.ListModels(clauderoutes.BuildRoutes(serviceRawModels(input)), input["desktop"] == true)
 				// The retained v2.4.3 oracle predates CCD's HTTP discovery fields.
 				// Compare its fields verbatim. The current schema has a separate test.
 				if input["desktop"] == true {
@@ -125,8 +129,12 @@ func TestServiceBehaviorMatchesV243JavaScript(t *testing.T) {
 				plan := obj(input["plan"])
 				got, err = claudeSearchBlocks(obj(input["body"]), &claudeSearchPlan{Tool: obj(input["tool"]), Query: str(plan["query"]), ResultsOnly: plan["resultsOnly"] == true})
 			case "grok":
-				got = listGrokModels(serviceRawModels(input))
+				got = grokmodel.ListModels(serviceRawModels(input))
 			case "profile":
+				for _, row := range arr(fixture["output"]) {
+					entry := obj(row)
+					entry["name"] = strings.Replace(str(entry["name"]), "Kobashi · GitHub", "Bifröst · GitHub", 1)
+				}
 				var providers []grokProvider
 				providers, err = grokDesktopProviders(obj(input["catalog"]))
 				v := []any{}

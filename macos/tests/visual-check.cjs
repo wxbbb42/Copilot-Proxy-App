@@ -12,13 +12,14 @@ try{
   run(ref,[path.join(root,'assets'),output,phase]);
   if(process.argv.includes('--reference-only')) process.exitCode=0;
   else {
-    const bundle=path.join(scratch,'Kobashi Visual Test.app','Contents');
+    const bundle=path.join(scratch,'Bifröst Visual Test.app','Contents');
     fs.mkdirSync(path.join(bundle,'MacOS'),{recursive:true});fs.mkdirSync(path.join(bundle,'Resources'),{recursive:true});
-    for(const asset of ['github.png','claude.png','codex.png','codex-menu.png','grok.png','antigravity.png','workbuddy.png','theme-sun.png','theme-moon.png','native-messages.json'])fs.copyFileSync(path.join(root,'assets',asset),path.join(bundle,'Resources',asset));
+    const manifest=require('../manifest.json');
+    for(const asset of manifest.resources)fs.copyFileSync(path.join(root,'assets',asset),path.join(bundle,'Resources',asset));
     fs.writeFileSync(path.join(bundle,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>visual</string><key>CFBundleIdentifier</key><string>com.xjin6.kobashi.visual-test</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');
-    const source=fs.readFileSync(path.join(root,'macos','main.swift'),'utf8').split('\nlet app = NSApplication.shared\n')[0]+'\n'+fs.readFileSync(path.join(__dirname,'visual-native.swift'),'utf8');
-    const main=path.join(scratch,'main.swift');fs.writeFileSync(main,source);
-    run('xcrun',['swiftc','-O','-framework','Cocoa',main,'-o',path.join(bundle,'MacOS','visual')]);
-    run(path.join(bundle,'MacOS','visual'),[output,phase,...(process.argv.includes('--fonts')?['--fonts']:[]),...(process.argv.includes('--label-editor')?['--label-editor']:[])]);
+    const main=path.join(scratch,'main.swift');
+    fs.copyFileSync(path.join(__dirname,'visual-native.swift'),main);
+    run('xcrun',['swiftc','-O','-framework','Cocoa',...manifest.sources,main,'-o',path.join(bundle,'MacOS','visual')]);
+    run(path.join(bundle,'MacOS','visual'),[output,phase,...(process.argv.includes('--motion')?['--motion']:[]),...(process.argv.includes('--fonts')?['--fonts']:[]),...(process.argv.includes('--label-editor')?['--label-editor']:[])]);
   }
 }finally{fs.rmSync(scratch,{recursive:true,force:true});}

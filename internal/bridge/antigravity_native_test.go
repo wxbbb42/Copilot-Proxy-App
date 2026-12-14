@@ -17,7 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/xjin6/kobashi/assets"
+	"github.com/wxbbb42/Copilot-Proxy-App/assets"
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
 // Opt-in real-client contract test. The CLI uses a fresh home/config/workspace,
@@ -111,7 +112,7 @@ func checkAntigravityCLI(t *testing.T, binary, protocol string) {
 	defer server.Close()
 	_, port, _ := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
 	a.options.Ports.Antigravity, _ = strconv.Atoi(port)
-	if err := writeJSON(a.path("antigravity-wire.json"), object{"wireProtocol": protocol}); err != nil {
+	if err := configfile.WriteJSON(a.path("antigravity-wire.json"), object{"wireProtocol": protocol}); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.injectAntigravity(a.ctx); err != nil {
@@ -133,7 +134,7 @@ func checkAntigravityCLI(t *testing.T, binary, protocol string) {
 	for _, file := range []string{textFixture, imageFixture} {
 		permissions = append(permissions, "read_file("+file+")", "read_file("+filepath.ToSlash(file)+")")
 	}
-	if err := writeJSON(filepath.Join(a.options.Home, ".gemini", "antigravity-cli", "settings.json"), object{"permissions": object{"allow": permissions}}); err != nil {
+	if err := configfile.WriteJSON(filepath.Join(a.options.Home, ".gemini", "antigravity-cli", "settings.json"), object{"permissions": object{"allow": permissions}}); err != nil {
 		t.Fatal(err)
 	}
 	env := os.Environ()

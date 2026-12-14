@@ -42,8 +42,8 @@ func fixture(t *testing.T, root string, files map[string]string) {
 
 func TestPublishPreservesOtherPlatformAndUpdatesDigests(t *testing.T) {
 	dist, scratch := t.TempDir(), t.TempDir()
-	fixture(t, dist, map[string]string{macZIP: "old mac", "Kobashi.exe": "old windows"})
-	for _, name := range []string{macZIP, "Kobashi.exe"} {
+	fixture(t, dist, map[string]string{macZIP: "old mac", "Bifrost.exe": "old windows"})
+	for _, name := range []string{macZIP, "Bifrost.exe"} {
 		fixture(t, scratch, map[string]string{name: "native " + name})
 		if err := publishReleases(dist, map[string]string{name: filepath.Join(scratch, name)}, "", nil); err != nil {
 			t.Fatal(err)
@@ -87,8 +87,8 @@ func TestFailedPublishPreservesPreviousPackage(t *testing.T) {
 	if err := publishReleases(dist, map[string]string{macZIP: filepath.Join(scratch, macZIP)}, "", nil); err == nil {
 		t.Fatal("empty release accepted")
 	}
-	fixture(t, scratch, map[string]string{"Kobashi.app/Contents/Info.plist": "test"})
-	if err := publishReleases(dist, map[string]string{"Kobashi.app": filepath.Join(scratch, "Kobashi.app")}, "", nil); err == nil {
+	fixture(t, scratch, map[string]string{"Bifröst.app/Contents/Info.plist": "test"})
+	if err := publishReleases(dist, map[string]string{"Bifröst.app": filepath.Join(scratch, "Bifröst.app")}, "", nil); err == nil {
 		t.Fatal("intermediate bundle accepted")
 	}
 	data, err := os.ReadFile(filepath.Join(dist, macZIP))

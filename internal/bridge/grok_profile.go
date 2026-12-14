@@ -12,6 +12,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	grokmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/grok"
 )
 
 type grokProvider struct {
@@ -59,10 +62,10 @@ func grokDesktopProviders(catalog object) ([]grokProvider, error) {
 		group := backend + ":" + strconv.FormatBool(len(efforts) > 0)
 		index, exists := groups[group]
 		if !exists {
-			provider := grokProvider{ID: "kobashi-chat", Name: "Kobashi · GitHub Copilot (Chat Completions)", Backend: backend}
+			provider := grokProvider{ID: "kobashi-chat", Name: "Bifröst · GitHub Copilot (Chat Completions)", Backend: backend}
 			if backend == "responses" {
 				provider.ID = "kobashi-responses"
-				provider.Name = "Kobashi · GitHub Copilot (Responses)"
+				provider.Name = "Bifröst · GitHub Copilot (Responses)"
 			}
 			index = len(providers)
 			groups[group] = index
@@ -309,7 +312,7 @@ func refreshGrokConfig(source string, settings object, providers []grokProvider,
 		if strings.HasPrefix(id, "kobashi-responses") {
 			backend = "responses"
 		}
-		if grokParentID.MatchString(id) && ownedBase(row) && row.text("app_provider_mode") == "generic" && row.text("api_backend") == backend && grokModelID.MatchString(row.text("model")) && row.text("app_models") != "" {
+		if grokParentID.MatchString(id) && ownedBase(row) && row.text("app_provider_mode") == "generic" && row.text("api_backend") == backend && grokmodel.GrokModelID.MatchString(row.text("model")) && row.text("app_models") != "" {
 			owned[id] = true
 		}
 	}
@@ -323,7 +326,7 @@ func refreshGrokConfig(source string, settings object, providers []grokProvider,
 			continue
 		}
 		model := row.text("model")
-		if !ownedBase(row) || row.text("app_provider_mode") != "generic" || !grokModelID.MatchString(model) || children[model] != "" {
+		if !ownedBase(row) || row.text("app_provider_mode") != "generic" || !grokmodel.GrokModelID.MatchString(model) || children[model] != "" {
 			return fail()
 		}
 		children[model] = id
@@ -353,7 +356,7 @@ func refreshGrokConfig(source string, settings object, providers []grokProvider,
 			current[str(m["id"])] = true
 		}
 	}
-	if chosen := str(settings["modelId"]); chosen != "" && !current[chosen] && !owned[chosen] && !grokModelID.MatchString(chosen) {
+	if chosen := str(settings["modelId"]); chosen != "" && !current[chosen] && !owned[chosen] && !grokmodel.GrokModelID.MatchString(chosen) {
 		return fail()
 	}
 	for i := range providers {
@@ -616,7 +619,7 @@ func replaceGrokFile(path string, before, after []byte) error {
 	if string(live) != string(before) {
 		return errors.New("profile_conflict")
 	}
-	return writeAtomic(path, after)
+	return configfile.WriteAtomic(path, after)
 }
 func ensureGrokProfile(directory string, catalog object, base, key string) (string, string, error) {
 	grokProfileMu.Lock()
@@ -648,11 +651,11 @@ func ensureGrokProfile(directory string, catalog object, base, key string) (stri
 		if e = os.Mkdir(home, 0700); e != nil {
 			return "", "", e
 		}
-		if e = writeAtomic(filepath.Join(home, "config.toml"), []byte(grokProfileConfig(providers, base, key, nil))); e != nil {
+		if e = configfile.WriteAtomic(filepath.Join(home, "config.toml"), []byte(grokProfileConfig(providers, base, key, nil))); e != nil {
 			return "", "", e
 		}
 		settings := object{"theme": "system", "permissionPolicy": "ask", "mode": "agent", "proxyMode": "system", "onboardingDone": true, "setupSkipped": false, "setupWizardCompleted": true, "sessionDataMode": "independent", "officialAuxInject": false, "modelId": providers[0].Models[0]["id"], "officialModelDefaultMigrated": true, "officialModel47Migrated": true}
-		if e = writeJSON(filepath.Join(profile, "settings.json"), settings); e != nil {
+		if e = configfile.WriteJSON(filepath.Join(profile, "settings.json"), settings); e != nil {
 			return "", "", e
 		}
 		if _, e = os.Lstat(root); errors.Is(e, os.ErrNotExist) {

@@ -5,7 +5,7 @@ package desktop
 import (
 	"unsafe"
 
-	"github.com/xjin6/kobashi/internal/winicon"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/winicon"
 )
 
 func appIcon(size int) uintptr {

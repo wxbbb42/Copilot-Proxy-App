@@ -1,14 +1,14 @@
 {
-  "name": "kobashi",
-  "version": "3.1.3",
+  "name": "bifrost",
+  "version": "3.2.0",
   "description": "Route Claude Code, OpenAI Codex, Grok Build, Antigravity, WorkBuddy and WorkBuddy AI through your GitHub Copilot subscription",
   "scripts": {
     "test": "go test ./...",
     "test:mac": "go run ./cmd/build -test-mac",
     "test:mac:smoke": "go run ./cmd/build -test-mac -smoke",
-    "start": "go run ./cmd/kobashi --no-open",
-    "grok:serve": "go run ./cmd/kobashi --grok-only",
-    "grok:prepare": "go run ./cmd/kobashi --grok-prepare",
+    "start": "go run ./cmd/bifrost --no-open",
+    "grok:serve": "go run ./cmd/bifrost --grok-only",
+    "grok:prepare": "go run ./cmd/bifrost --grok-prepare",
     "build:mac": "go run ./cmd/build -target darwin",
     "build:win": "go run ./cmd/build -target windows"
   }

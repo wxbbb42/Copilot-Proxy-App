@@ -15,7 +15,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/xjin6/kobashi/assets"
+	"github.com/wxbbb42/Copilot-Proxy-App/assets"
 )
 
 type palette struct {
@@ -40,13 +40,17 @@ func themePalette(dark, high bool) palette {
 	c := windowsSolidTheme(dark)
 	background := c.Base
 	panel := visualMix(background, c.Panel.RGB, c.Panel.A)
-	return palette{background, c.Foreground, c.Muted, panel, visualMix(panel, c.PanelBorder.RGB, c.PanelBorder.A), visualMix(background, c.Button.RGB, c.Button.A), visualMix(background, c.ButtonHover.RGB, c.ButtonHover.A), visualMix(background, c.Code.RGB, c.Code.A), c.Accent, c.Secondary, c.Danger, c.Toggle, c.On, 0xffffff, visualMix(panel, c.Tile.RGB, c.Tile.A), visualMix(panel, c.Badge.RGB, c.Badge.A), c.Dot, c.DotGray}
+	ink := uint32(0xffffff)
+	if dark {
+		ink = 0x291907
+	}
+	return palette{background, c.Foreground, c.Muted, panel, visualMix(panel, c.PanelBorder.RGB, c.PanelBorder.A), visualMix(background, c.Button.RGB, c.Button.A), visualMix(background, c.ButtonHover.RGB, c.ButtonHover.A), visualMix(background, c.Code.RGB, c.Code.A), c.Accent, c.Secondary, c.Danger, c.Toggle, c.On, ink, visualMix(panel, c.Tile.RGB, c.Tile.A), visualMix(panel, c.Badge.RGB, c.Badge.A), c.Dot, c.DotGray}
 }
 
 func (w *Window) loadArtwork() error {
 	w.artwork = map[string]image.Image{}
 	w.scaledArtwork = map[artworkKey]*image.NRGBA{}
-	for name, data := range map[string][]byte{"github": assets.GitHub, "claude": assets.Claude, "codex": assets.Codex, "codex-menu": assets.CodexMenu, "grok": assets.Grok, "antigravity": assets.Antigravity, "workbuddy": assets.WorkBuddy, "workbuddy-menu": assets.WorkBuddyMenu, "theme-sun": assets.ThemeSun, "theme-moon": assets.ThemeMoon} {
+	for name, data := range map[string][]byte{"bifrost": assets.Artwork, "bifrost-template": assets.Mark, "portal-dark": assets.PortalDark, "portal-light": assets.PortalLight, "bifrost-mask": assets.GlowMask, "github": assets.GitHub, "claude": assets.Claude, "codex": assets.Codex, "codex-menu": assets.CodexMenu, "grok": assets.Grok, "antigravity": assets.Antigravity, "workbuddy": assets.WorkBuddy, "workbuddy-menu": assets.WorkBuddyMenu, "theme-sun": assets.ThemeSun, "theme-moon": assets.ThemeMoon} {
 		im, err := png.Decode(bytes.NewReader(data))
 		if err != nil {
 			return fmt.Errorf("load %s artwork: %w", name, err)
@@ -148,18 +152,18 @@ func (w *Window) layout() {
 		before := [4]int{c.x, c.y, c.w, c.h}
 		switch c.id {
 		case idConnect:
-			c.x, c.y, c.w, c.h = (400-connectWidth)/2, 230, connectWidth, 42
+			c.x, c.y, c.w, c.h = (400-connectWidth)/2, 266, connectWidth, 42
 			if w.view == "token" {
-				c.y = 250 - w.tokenErrorShift
+				c.y = 234 - w.tokenErrorShift
 			}
 		case idToken:
 			c.y = 300 - w.tokenErrorShift
 		case idLogin:
 			c.y = 339 - w.tokenErrorShift
 		case 3:
-			c.x, c.y, c.w, c.h = hintX, 292, hintWidth, hintHeight
+			c.x, c.y, c.w, c.h = hintX, 328, hintWidth, hintHeight
 		case idTokenView:
-			c.x, c.y, c.w, c.h = hintX+hintWidth+space, 292, linkWidth, hintHeight
+			c.x, c.y, c.w, c.h = hintX+hintWidth+space, 328, linkWidth, hintHeight
 		case 7:
 			c.x, c.y, c.w, c.h = 51, 76, min(190, measure("@"+text(w.status["username"]), w.badgeFont)+40), 27
 		case 8:
@@ -279,7 +283,7 @@ func (w *Window) setKeyboardFocus(value bool) {
 
 func (w *Window) syncAnimation() {
 	on := w.view == "connected" && (w.status["codexEnabled"] == true || w.status["claudeEnabled"] == true || w.status["grokEnabled"] == true || w.status["antigravityEnabled"] == true || w.status["workbuddyEnabled"] == true) && !w.highContrast
-	if w.view == "device" {
+	if w.view == "device" || (portalView(w.view) && !w.highContrast) {
 		on = true
 	}
 	for _, c := range w.controls {
@@ -478,24 +482,13 @@ func (p painter) artwork(name string, x, y, size int, bg, tint uint32, mask bool
 		uintptr(unsafe.Pointer(&data[0])), uintptr(unsafe.Pointer(&header)), 0, 0xcc0020)
 }
 
-var dashboardBridges = []struct {
-	name, field, supportField string
-	openID                    int
-}{
-	{"Claude", "claudeEnabled", "claudeDesktopLaunchSupported", idOpenClaude},
-	{"Codex", "codexEnabled", "desktopLaunchSupported", idOpenCodex},
-	{"Grok", "grokEnabled", "grokDesktopLaunchSupported", idOpenGrok},
-	{"Antigravity", "antigravityEnabled", "antigravityDesktopLaunchSupported", idOpenAntigravity},
-	{"WorkBuddy", "workbuddyEnabled", "workbuddyDesktopLaunchSupported", idOpenWorkBuddy},
-}
-
 func (w *Window) bridgeLauncherEnabled(id int) bool {
 	if w.status["connected"] != true {
 		return false
 	}
 	for _, row := range dashboardBridges {
 		if row.openID == id {
-			return w.status[row.field] == true && w.status[row.supportField] == true
+			return w.status[row.Enabled()] == true && w.status[row.Support] == true
 		}
 	}
 	return false
@@ -515,7 +508,7 @@ func (w *Window) bridgeRowState(index int) (label, kind string) {
 	if w.launchErrorID == row.openID {
 		return "Open failed", "error"
 	}
-	if w.status[row.field] == true {
+	if w.status[row.Enabled()] == true {
 		return "Active", "active"
 	}
 	return "Paused", "paused"
@@ -532,7 +525,7 @@ func (w *Window) syncBridgeAccessibility() {
 		id := ids[i]
 		before := make([]uint16, 96)
 		proc("GetWindowTextW", w.control(id), uintptr(unsafe.Pointer(&before[0])), uintptr(len(before)))
-		value := bridgeAccessibleLabel(row.name, label)
+		value := bridgeAccessibleLabel(row.Name, label)
 		if syscall.UTF16ToString(before) == value {
 			continue
 		}
@@ -554,7 +547,7 @@ func (w *Window) paintWindow(dc uintptr) {
 			_, _, usage := w.usage()
 			for i, row := range dashboardBridges {
 				y := int(dashboardPanelTop(i, usage)) + w.pageOffset()
-				p.text(row.name, 89, y+8, 180, 15, w.small, w.palette.muted, 0x820)
+				p.text(row.Name, 89, y+8, 180, 15, w.small, w.palette.muted, 0x820)
 				value, kind := w.bridgeRowState(i)
 				colour := w.palette.text
 				if kind == "opening" {
@@ -610,10 +603,7 @@ func (w *Window) paintControl(c control, dc uintptr) {
 		}
 		switch c.id {
 		case 1:
-			var extent point
-			gdi.NewProc("SelectObject").Call(p.dc, w.heading)
-			gdi.NewProc("GetTextExtentPoint32W").Call(p.dc, uintptr(unsafe.Pointer(wide(title))), uintptr(len(syscall.StringToUTF16(title))-1), uintptr(unsafe.Pointer(&extent)))
-			p.gradientText(title, 34, 2, int(math.Ceil(float64(extent.X)*96/float64(w.dpi))), 24, w.heading)
+			p.text(title, 34, 0, c.w-34, c.h, w.heading, colors.text, 0x824)
 		case 3, 4, 10, 11, 12, 13, idStartingTitle, idStartingDetail:
 			if c.id == 12 && w.view == "token" && w.tokenErrorHeight > 0 {
 				for i, line := range w.tokenErrorLines {
@@ -644,7 +634,7 @@ func (w *Window) paintControl(c control, dc uintptr) {
 			}
 			p.text(title, 0, 0, c.w, c.h, font, rgb, flags)
 		case 5:
-			p.text(title, 0, 0, c.w, c.h, w.small, 0x8b949e, 0x825)
+			p.text(title, 0, 0, c.w, c.h, w.small, colors.muted, 0x825)
 		case 6:
 			var extent point
 			gdi.NewProc("SelectObject").Call(p.dc, w.codeFont)
@@ -691,6 +681,8 @@ func (w *Window) paintControl(c control, dc uintptr) {
 			} else {
 				p.artwork("grok", 6, 6, 20, bg, colors.text, true)
 			}
+		case idDone:
+			p.text(title, 2, 0, c.w-4, c.h, w.bold, colors.knob, 0x25)
 		case idStartup, idTray:
 			p.text(title, 16, 12, 256, 24, w.bold, fg, 0x24)
 			fill, border := colors.button, colors.muted

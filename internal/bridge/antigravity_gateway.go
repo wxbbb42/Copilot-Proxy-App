@@ -15,6 +15,11 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
+	toolwire "github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/tools"
+	agymodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/antigravity"
 )
 
 func antigravityError(w http.ResponseWriter, status int, message string) {
@@ -58,8 +63,8 @@ func agyErrorDetail(data []byte) (detail object, message string) {
 		return detail, message
 	}
 	if bytes.HasPrefix(raw, []byte("data:")) || bytes.HasPrefix(raw, []byte("event:")) {
-		_ = readSSE(bytes.NewReader(raw), func(e sseEvent) error {
-			v, _ := e.data()
+		_ = sse.Read(bytes.NewReader(raw), func(e sse.Event) error {
+			v, _ := e.Data()
 			if v != nil {
 				if detail, message = agyErrorDetail(jsonBytes(v)); message != "" || len(detail) > 0 {
 					return io.EOF
@@ -250,7 +255,7 @@ func (a *App) antigravityGateway(w http.ResponseWriter, r *http.Request) {
 		fail(401, errors.New("session changed"))
 		return
 	}
-	models := antigravityModels(raw)
+	models := agymodel.Models(raw)
 	if path == "/v1/models" {
 		list := []any{}
 		for _, m := range models {
@@ -263,7 +268,7 @@ func (a *App) antigravityGateway(w http.ResponseWriter, r *http.Request) {
 	if path == "/v1beta/models" && r.Method == "GET" {
 		list := []any{}
 		for _, model := range models {
-			list = append(list, antigravityPublicModel(model))
+			list = append(list, agymodel.PublicModel(model))
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		respond(w, 200, object{"models": list})
@@ -290,13 +295,13 @@ func (a *App) antigravityGateway(w http.ResponseWriter, r *http.Request) {
 		}
 		id = str(body["model"])
 	}
-	route := resolveAntigravityModel(models, id)
+	route := agymodel.ResolveModel(models, id)
 	if route == nil {
 		failHTTP(404, "This Gemini model or effort is not available on the connected Copilot account")
 		return
 	}
 	if r.Method == "GET" && method == "" {
-		respond(w, 200, antigravityPublicModel(*route))
+		respond(w, 200, agymodel.PublicModel(*route))
 		return
 	}
 	if !nativeChat && (r.Method != "POST" || !contains([]string{"generateContent", "streamGenerateContent", "countTokens"}, method)) {
@@ -337,7 +342,7 @@ func (a *App) antigravityGateway(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	stream := method == "streamGenerateContent" || (nativeChat && body["stream"] == true)
-	var toolNames antigravityToolNames
+	var toolNames toolwire.Names
 	var payload object
 	if nativeChat {
 		payload = body
@@ -355,7 +360,7 @@ func (a *App) antigravityGateway(w http.ResponseWriter, r *http.Request) {
 	}
 	upstreamBody := wire
 	aliases := map[string]string{}
-	for upstream, local := range toolNames.wireToOriginal {
+	for upstream, local := range toolNames.WireToOriginal {
 		if upstream != local {
 			aliases[upstream] = local
 		}
@@ -381,7 +386,7 @@ func (a *App) antigravityGateway(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if response.StatusCode != 200 {
-			data, e := readResponse(response, 16<<20)
+			data, e := copilot.ReadResponse(response, 16<<20)
 			if e != nil {
 				fail(502, e)
 				return
@@ -433,7 +438,7 @@ func (a *App) antigravityGateway(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		data, e := readResponse(response, 64<<20)
+		data, e := copilot.ReadResponse(response, 64<<20)
 		if e != nil {
 			fail(502, e)
 			return

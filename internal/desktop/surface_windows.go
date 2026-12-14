@@ -50,18 +50,13 @@ func windowsSolidTheme(dark bool) dashboardColors {
 		// Use the opaque Windows equivalent so row errors retain 4.5:1 contrast.
 		c.Danger = 0xb91c1c
 	}
-	// v3.1.1 painted these translucent layers over its already card-composited
-	// shell. Windows no longer uses blur or transparency, so preserve the same
-	// optical hierarchy by resolving each layer to its final opaque colour.
-	base := visualMix(c.Base, c.Card.RGB, c.Card.A)
-	panel := visualMix(base, c.Panel.RGB, c.Panel.A)
-	tile := visualMix(panel, c.Tile.RGB, c.Tile.A)
-	// Pin the one-level alpha/rounding differences to the reviewed Cocoa
-	// optical fills, which reproduce the v3.1.1 screenshots on both themes.
+	// Keep the control backgrounds opaque over the prismatic canvas.
+	base := c.Base
+	var panel, tile uint32
 	if dark {
-		panel, tile = 0x1f242b, 0x2f343d
+		panel, tile = 0x211d1a, 0x342e28
 	} else {
-		panel, tile = 0xf5fdf7, 0xfefffe
+		panel, tile = 0xffffff, 0xf9f4ec
 	}
 	c.Base = base
 	c.Card = visualColor{base, 1}
@@ -170,7 +165,7 @@ func (w *Window) rebuildSurface() {
 			bounds = w.pressedBounds(id)
 		}
 		hover := w.hoverAmount(id)
-		if hover > 0 && proc("IsWindowEnabled", w.control(id)) != 0 {
+		if id != idDone && hover > 0 && proc("IsWindowEnabled", w.control(id)) != 0 {
 			fill = visualColor{visualMix(fill.RGB, theme.ButtonHover.RGB, hover), fill.A + (theme.ButtonHover.A-fill.A)*hover}
 			border = visualColor{visualMix(border.RGB, theme.HoverBorder.RGB, hover), border.A + (theme.HoverBorder.A-border.A)*hover}
 			if !w.highContrast && id != idCopy {
@@ -188,9 +183,13 @@ func (w *Window) rebuildSurface() {
 		}
 		visualRoundOpacity(img, scale, bounds, radius, fill, border, opacity)
 	}
+	w.paintPrismBase(img, scale, theme)
 	themeHover := w.hoverAmount(idTheme)
-	round(w.visualBounds(idTheme), 8, theme.Button, visualColor{visualMix(theme.CodeBorder.RGB, theme.HoverBorder.RGB, themeHover), theme.CodeBorder.A + (theme.HoverBorder.A-theme.CodeBorder.A)*themeHover})
-
+	if w.highContrast {
+		round(w.visualBounds(idTheme), 8, theme.Button, theme.CodeBorder)
+	} else {
+		round(w.visualBounds(idTheme), 16, visualColor{theme.ButtonHover.RGB, themeHover}, visualColor{})
+	}
 	_, _, usage := w.usage()
 	base := img
 	if w.view == "connected" || w.view == "device" {
@@ -239,7 +238,7 @@ func (w *Window) rebuildSurface() {
 			}
 			visualGroup(img, scale, visualRect{icon.X - 30, icon.Y - 30, icon.W + 60, icon.H + 60}, iconOpacity, func() {
 				if !w.highContrast {
-					visualShadow(img, scale, icon, 8, 20, 0, visualColor{0x58a6ff, .16 * hover})
+					visualShadow(img, scale, icon, 8, 20, 0, visualColor{theme.Accent, .16 * hover})
 				}
 				round(icon, 8, theme.Tile, border)
 			})
@@ -260,7 +259,7 @@ func (w *Window) rebuildSurface() {
 				if !w.highContrast {
 					visualShadow(img, scale, knob, 9, 3, 1, visualColor{0, .3})
 				}
-				knobRGB := uint32(0xffffff)
+				knobRGB := visualMix(0xffffff, w.palette.knob, amount)
 				if w.highContrast {
 					knobRGB = w.palette.knob
 				}
@@ -479,16 +478,5 @@ func (w *Window) paintDynamicSurface(img *image.NRGBA, scale float64, theme dash
 		})
 	}
 
-	// Original SVG mark, including round caps and its 144,96→368,416 gradient.
-	visualPaint(img, scale, visualRect{28, 20, 28, 28}, func(x, y float64) color.NRGBA {
-		distance := func(ax, ay, bx, by float64) float64 {
-			dx, dy := bx-ax, by-ay
-			t := max(0, min(1, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)))
-			return math.Hypot(x-ax-t*dx, y-ay-t*dy)
-		}
-		d := min(distance(35.875, 34, 48.125, 25.25), distance(35.875, 34, 48.125, 42.75))
-		alpha := max(0, min(1, .5+(1.640625-d)*scale))
-		t := ((x-35.875)*12.25 + (y-25.25)*17.5) / (12.25*12.25 + 17.5*17.5)
-		return visualNRGBA(visualMix(theme.Accent, theme.Secondary, t), alpha)
-	})
+	w.paintPrismMotion(img, scale, theme)
 }

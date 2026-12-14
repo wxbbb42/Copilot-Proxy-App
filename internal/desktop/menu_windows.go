@@ -6,17 +6,6 @@ import "unsafe"
 
 const trayAboutID = 4
 
-var trayBridges = []struct {
-	id                    int
-	title, field, artwork string
-}{
-	{idClaude, "Claude", "claudeEnabled", "menu-claude"},
-	{idCodex, "Codex", "codexEnabled", "codex-menu"},
-	{idGrok, "Grok", "grokEnabled", "menu-grok"},
-	{idAntigravity, "Antigravity", "antigravityEnabled", "menu-antigravity"},
-	{idWorkBuddy, "WorkBuddy", "workbuddyEnabled", "workbuddy-menu"},
-}
-
 type menuItemInfo struct {
 	Size, Mask, Type, State, ID       uint32
 	Submenu, Checked, Unchecked, Data uintptr
@@ -49,10 +38,10 @@ func (w *Window) createTrayMenu() uintptr {
 		if !connected || w.busy {
 			flags = 1
 		}
-		if connected && w.status[row.field] == true {
+		if connected && w.status[row.Enabled()] == true {
 			flags |= 8
 		}
-		proc("AppendMenuW", menu, flags, uintptr(row.id), uintptr(unsafe.Pointer(wide(row.title))))
+		proc("AppendMenuW", menu, flags, uintptr(row.id), uintptr(unsafe.Pointer(wide(row.Name))))
 		// Keep the native menu string, command and enabled/checked states for
 		// keyboard/accessibility; owner-draw only supplies the gray paused text.
 		info := menuItemInfo{Mask: 0x100, Type: 0x100}
@@ -65,15 +54,15 @@ func (w *Window) createTrayMenu() uintptr {
 			label = "Checking bridges…"
 		}
 		if w.view == "quitting" {
-			label = "Stopping Kobashi…"
+			label = "Stopping Bifröst…"
 		}
 		proc("AppendMenuW", menu, 1, 3, uintptr(unsafe.Pointer(wide(label))))
 	}
 	proc("AppendMenuW", menu, 0x800, 0, 0)
-	proc("AppendMenuW", menu, 0, trayAboutID, uintptr(unsafe.Pointer(wide("About Kobashi"))))
-	proc("AppendMenuW", menu, 0, 1, uintptr(unsafe.Pointer(wide("Show Kobashi"))))
+	proc("AppendMenuW", menu, 0, trayAboutID, uintptr(unsafe.Pointer(wide("About Bifröst"))))
+	proc("AppendMenuW", menu, 0, 1, uintptr(unsafe.Pointer(wide("Show Bifröst"))))
 	proc("AppendMenuW", menu, 0x800, 0, 0)
-	proc("AppendMenuW", menu, 0, 2, uintptr(unsafe.Pointer(wide("Quit Kobashi"))))
+	proc("AppendMenuW", menu, 0, 2, uintptr(unsafe.Pointer(wide("Quit Bifröst"))))
 	return menu
 }
 func (w *Window) measureMenuItem(address uintptr) bool {
@@ -108,7 +97,7 @@ func (w *Window) drawMenuItem(address uintptr) bool {
 		if int(item.ID) != row.id {
 			continue
 		}
-		active := w.trayConnected() && w.status[row.field] == true
+		active := w.trayConnected() && w.status[row.Enabled()] == true
 		selected, disabled := item.State&1 != 0, item.State&6 != 0
 		background, foreground := uintptr(4), uintptr(7) // COLOR_MENU / COLOR_MENUTEXT
 		if selected {
@@ -128,7 +117,7 @@ func (w *Window) drawMenuItem(address uintptr) bool {
 		height := int(item.Bounds.Bottom-item.Bounds.Top) * 96 / w.dpi
 		iconSize := menuArtworkSize(row.artwork)
 		p.artwork(row.artwork, 8-(iconSize-16)/2, (height-iconSize)/2, iconSize, toRGB(bg), toRGB(fg), true)
-		p.text(row.title, 34, 0, 128, height, w.font, toRGB(fg), 0x824)
+		p.text(row.Name, 34, 0, 128, height, w.font, toRGB(fg), 0x824)
 		if active {
 			p.text("✓", 164, 0, 20, height, w.font, toRGB(fg), 0x825)
 		}

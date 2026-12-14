@@ -26,7 +26,7 @@ func (a *App) resetServiceLocked(kind string) {
 			a.workbuddyCancel()
 		}
 		a.workbuddyCtx, a.workbuddyCancel = context.WithCancel(a.ctx)
-		workbuddyChatHistories.Delete(a)
+		a.workbuddyHistory = nil
 	}
 }
 

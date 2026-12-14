@@ -1,0 +1,7 @@
+[
+  {"id":"claude", "name":"Claude", "menu":"claude", "support":"claudeDesktopLaunchSupported"},
+  {"id":"codex", "name":"Codex", "menu":"codex-menu", "support":"desktopLaunchSupported"},
+  {"id":"grok", "name":"Grok", "menu":"grok", "support":"grokDesktopLaunchSupported"},
+  {"id":"antigravity", "name":"Antigravity", "menu":"antigravity", "support":"antigravityDesktopLaunchSupported"},
+  {"id":"workbuddy", "name":"WorkBuddy", "menu":"workbuddy-menu", "support":"workbuddyDesktopLaunchSupported"}
+]

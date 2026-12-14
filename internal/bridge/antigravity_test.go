@@ -14,6 +14,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	toolwire "github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/tools"
+	agymodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/antigravity"
 )
 
 func antigravityTestModel() object {
@@ -48,11 +52,11 @@ func antigravityCall(t *testing.T, a *App, method, path string, body object) *ht
 
 func TestAntigravityCatalogUsesRealLimitsAndEfforts(t *testing.T) {
 	m := antigravityTestModel()
-	models := antigravityModels([]object{m})
+	models := agymodel.Models([]object{m})
 	if len(models) != 4 {
 		t.Fatal(models)
 	}
-	profile, err := antigravityConfigModels(models, "genai")
+	profile, err := agymodel.ConfigModels(models, "genai")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +67,7 @@ func TestAntigravityCatalogUsesRealLimitsAndEfforts(t *testing.T) {
 	if extra["modelId"] != "gemini-4-neon@xhigh" || extra["displayName"] != "Gemini 4 Neon (XHigh)" || number(extra["maxTokens"]) != 1048576 || number(extra["maxOutputTokens"]) != 65536 || extra["supportsImages"] != true {
 		t.Fatal(extra)
 	}
-	if number(antigravityPublicModel(models[3])["inputTokenLimit"]) != 983040 {
+	if number(agymodel.PublicModel(models[3])["inputTokenLimit"]) != 983040 {
 		t.Fatal("input and total context were conflated")
 	}
 	for _, patch := range []object{{"vendor": "Other"}, {"policy": object{"state": "disabled"}}, {"model_picker_enabled": false}, {"supported_endpoints": []any{"/responses"}}, {"id": "../../gemini-4-neon"}, {"description": "Internal only"}} {
@@ -71,11 +75,11 @@ func TestAntigravityCatalogUsesRealLimitsAndEfforts(t *testing.T) {
 		for k, v := range patch {
 			bad[k] = v
 		}
-		if len(antigravityModels([]object{bad})) != 0 {
+		if len(agymodel.Models([]object{bad})) != 0 {
 			t.Fatal("ineligible model published", patch)
 		}
 	}
-	if resolveAntigravityModel(models, "gemini-4-neon@max") != nil || resolveAntigravityModel(models, "other") != nil {
+	if agymodel.ResolveModel(models, "gemini-4-neon@max") != nil || agymodel.ResolveModel(models, "other") != nil {
 		t.Fatal("unknown model/effort fell back")
 	}
 }
@@ -83,12 +87,12 @@ func TestAntigravityCatalogUsesRealLimitsAndEfforts(t *testing.T) {
 func TestAntigravityManagedProfilePreservesPersonalLogin(t *testing.T) {
 	a := antigravityTestApp(t, nil)
 	personal := []byte("{\n \"plugins\":{\"keep\":true},\"userSettings\":{\"id\":9007199254740993}\n}\n")
-	if err := writeAtomic(a.antigravityUserConfigPath(), personal); err != nil {
+	if err := configfile.WriteAtomic(a.antigravityUserConfigPath(), personal); err != nil {
 		t.Fatal(err)
 	}
 	login := filepath.Join(a.options.Home, ".gemini", "antigravity", "native-login-fixture.json")
 	credential := []byte(`{"nativeLogin":"synthetic-do-not-change"}`)
-	if err := writeAtomic(login, credential); err != nil {
+	if err := configfile.WriteAtomic(login, credential); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.injectAntigravity(a.ctx); err != nil {
@@ -115,7 +119,7 @@ func TestAntigravityManagedProfilePreservesPersonalLogin(t *testing.T) {
 	}
 	managed, _, _ = antigravityReadConfig(a.antigravityConfigPath())
 	managed["runtimeEdit"] = object{"enabled": true}
-	if err := writeJSON(a.antigravityConfigPath(), managed); err != nil {
+	if err := configfile.WriteJSON(a.antigravityConfigPath(), managed); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.injectAntigravity(a.ctx); err != nil {
@@ -141,11 +145,11 @@ func TestAntigravityManagedConfigFailureDoesNotTouchPersonalProfile(t *testing.T
 	a := antigravityTestApp(t, nil)
 	path := a.antigravityConfigPath()
 	personal := []byte(`{"userSettings":{"keep":true}}`)
-	if err := writeAtomic(a.antigravityUserConfigPath(), personal); err != nil {
+	if err := configfile.WriteAtomic(a.antigravityUserConfigPath(), personal); err != nil {
 		t.Fatal(err)
 	}
 	broken := []byte("{\"userSettings\":")
-	if err := writeAtomic(path, broken); err != nil {
+	if err := configfile.WriteAtomic(path, broken); err != nil {
 		t.Fatal(err)
 	}
 	if a.injectAntigravity(a.ctx) == nil {
@@ -175,11 +179,11 @@ func TestAntigravityLegacyGlobalInjectionMigratesToManagedProfile(t *testing.T) 
 			}
 			current, _ := json.MarshalIndent(live, "", "  ")
 			current = append(current, '\n')
-			if err := writeAtomic(a.antigravityUserConfigPath(), current); err != nil {
+			if err := configfile.WriteAtomic(a.antigravityUserConfigPath(), current); err != nil {
 				t.Fatal(err)
 			}
 			journal := antigravityJournal{Version: 1, Original: original, Applied: legacyApplied, Injected: injected}
-			if err := writeJSON(a.path("antigravity-config-state.json"), journal); err != nil {
+			if err := configfile.WriteJSON(a.path("antigravity-config-state.json"), journal); err != nil {
 				t.Fatal(err)
 			}
 			err := a.injectAntigravity(a.ctx)
@@ -196,7 +200,7 @@ func TestAntigravityLegacyGlobalInjectionMigratesToManagedProfile(t *testing.T) 
 				}
 				// Preserve evidence is the product assertion; remove only this
 				// synthetic journal so the shared test cleanup does not retry it.
-				if removeErr := removeOptional(a.path("antigravity-config-state.json")); removeErr != nil {
+				if removeErr := configfile.RemoveOptional(a.path("antigravity-config-state.json")); removeErr != nil {
 					t.Fatal(removeErr)
 				}
 				return
@@ -221,7 +225,7 @@ func TestAntigravityLegacyGlobalInjectionMigratesToManagedProfile(t *testing.T) 
 
 func TestAntigravityToolSearchImageAndSignatureRoundTrip(t *testing.T) {
 	model := antigravityTestModel()
-	route := antigravityModels([]object{model})[3]
+	route := agymodel.Models([]object{model})[3]
 	input := `{"systemInstruction":{"parts":[{"text":"Keep source links."}]},"contents":[
 {"role":"user","parts":[{"text":"Find the docs and inspect the screenshot."}]},
 {"role":"model","parts":[{"functionCall":{"id":"call-search","name":"search_web","args":{"query":"docs","large":9007199254740993}},"thoughtSignature":"c2lnbmF0dXJl"}]},
@@ -268,7 +272,7 @@ func TestAntigravityToolSearchImageAndSignatureRoundTrip(t *testing.T) {
 }
 
 func TestAntigravityInvalidDesktopToolNamesRoundTripThroughSafeAliases(t *testing.T) {
-	route := antigravityModels([]object{antigravityTestModel()})[0]
+	route := agymodel.Models([]object{antigravityTestModel()})[0]
 	originalName := "$mcp(chrome_devtools/evaluate_script)"
 	body := object{
 		"contents": []any{object{"role": "user", "parts": []any{object{"text": "inspect"}}}},
@@ -287,7 +291,7 @@ func TestAntigravityInvalidDesktopToolNamesRoundTripThroughSafeAliases(t *testin
 	}
 	names := takeAntigravityToolNames(chat)
 	wire := str(nested(arr(chat["tools"])[0], "function", "name"))
-	if !copilotToolName.MatchString(wire) || wire == originalName || len(wire) > 64 || names.original(wire) != originalName {
+	if !toolwire.ValidName.MatchString(wire) || wire == originalName || len(wire) > 64 || names.Original(wire) != originalName {
 		t.Fatal("unsafe or irreversible tool alias", wire, names)
 	}
 	if nested(chat, "tool_choice", "function", "name") != wire {
@@ -308,7 +312,7 @@ func TestAntigravityInvalidDesktopToolNamesRoundTripThroughSafeAliases(t *testin
 }
 
 func TestAntigravityDesktopToolSetRemovesDialectMetadataWithoutRenamingProperties(t *testing.T) {
-	route := antigravityModels([]object{antigravityTestModel()})[0]
+	route := agymodel.Models([]object{antigravityTestModel()})[0]
 	declarations := []any{}
 	for i := 0; i < 18; i++ {
 		name := fmt.Sprintf("desktop_tool_%d", i)
@@ -327,7 +331,7 @@ func TestAntigravityDesktopToolSetRemovesDialectMetadataWithoutRenamingPropertie
 		t.Fatal(err)
 	}
 	names := takeAntigravityToolNames(chat)
-	if len(arr(chat["tools"])) != 18 || len(names.changed()) != 1 || chat[antigravityToolNamesField] != nil {
+	if len(arr(chat["tools"])) != 18 || len(names.Changed()) != 1 || chat[antigravityToolNamesField] != nil {
 		t.Fatal("Desktop tool set normalization lost declarations or leaked its mapping")
 	}
 	for _, tool := range arr(chat["tools"]) {
@@ -338,14 +342,14 @@ func TestAntigravityDesktopToolSetRemovesDialectMetadataWithoutRenamingPropertie
 		if nested(parameters, "properties", "$schema", "type") != "string" {
 			t.Fatal("a user property named $schema was removed", parameters)
 		}
-		if !copilotToolName.MatchString(str(nested(tool, "function", "name"))) {
+		if !toolwire.ValidName.MatchString(str(nested(tool, "function", "name"))) {
 			t.Fatal("unsafe tool name reached Copilot", nested(tool, "function", "name"))
 		}
 	}
 }
 
 func TestAntigravityStreamingToolsAndInterruptedStreams(t *testing.T) {
-	route := antigravityModels([]object{antigravityTestModel()})[0]
+	route := agymodel.Models([]object{antigravityTestModel()})[0]
 	frames := []object{
 		{"id": "resp", "choices": []any{object{"index": 0, "delta": object{"reasoning_content": "思考", "content": "Hello ", "tool_calls": []any{object{"index": 0, "id": "c1", "function": object{"name": "search_web", "arguments": `{"query":"`}}}}}}},
 		{"choices": []any{object{"index": 0, "delta": object{"content": "世界", "tool_calls": []any{object{"index": 0, "function": object{"arguments": `文档","id":9007199254740993}`}, "extra_content": object{"google": object{"thought_signature": "c2ln"}}}}}, "finish_reason": "tool_calls"}}},
@@ -357,7 +361,7 @@ func TestAntigravityStreamingToolsAndInterruptedStreams(t *testing.T) {
 	}
 	upstream.WriteString("data: [DONE]\n\n")
 	var out bytes.Buffer
-	if err := antigravityChatStream(strings.NewReader(upstream.String()), &out, route, antigravityToolNames{}); err != nil {
+	if err := antigravityChatStream(strings.NewReader(upstream.String()), &out, route, toolwire.Names{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, must := range []string{"思考", "世界", "9007199254740993", "c2ln", "STOP", "usageMetadata"} {
@@ -369,11 +373,11 @@ func TestAntigravityStreamingToolsAndInterruptedStreams(t *testing.T) {
 		t.Fatal("tool call emitted more than once")
 	}
 	out.Reset()
-	if err := antigravityChatStream(strings.NewReader("data: "+string(jsonBytes(frames[0]))+"\n\n"), &out, route, antigravityToolNames{}); err == nil || strings.Contains(out.String(), `"finishReason":"STOP"`) {
+	if err := antigravityChatStream(strings.NewReader("data: "+string(jsonBytes(frames[0]))+"\n\n"), &out, route, toolwire.Names{}); err == nil || strings.Contains(out.String(), `"finishReason":"STOP"`) {
 		t.Fatal("incomplete stream reported success")
 	}
 	out.Reset()
-	if err := antigravityChatStream(strings.NewReader("data: {broken\n\n"+upstream.String()), &out, route, antigravityToolNames{}); err == nil || strings.Contains(out.String(), `"finishReason":"STOP"`) {
+	if err := antigravityChatStream(strings.NewReader("data: {broken\n\n"+upstream.String()), &out, route, toolwire.Names{}); err == nil || strings.Contains(out.String(), `"finishReason":"STOP"`) {
 		t.Fatal("malformed stream silently lost content")
 	}
 }
@@ -450,7 +454,7 @@ func TestAntigravityEpochCancelsOnlyItsRequests(t *testing.T) {
 
 func TestAntigravityOldSessionsStayOptIn(t *testing.T) {
 	a := testApp(t, func(*http.Request) (*http.Response, error) { return nil, errors.New("no network") })
-	if err := writeJSON(a.path("session.json"), object{"github_token": "synthetic", "codexEnabled": false, "claudeEnabled": false, "grokEnabled": false}); err != nil {
+	if err := configfile.WriteJSON(a.path("session.json"), object{"github_token": "synthetic", "codexEnabled": false, "claudeEnabled": false, "grokEnabled": false}); err != nil {
 		t.Fatal(err)
 	}
 	s, err := a.readStartupSession()
@@ -514,7 +518,7 @@ func TestAntigravityTogglePersistenceFailureRollsBackConfiguration(t *testing.T)
 		t.Run(map[bool]string{false: "enable", true: "disable"}[wasEnabled], func(t *testing.T) {
 			a := antigravityTestApp(t, nil)
 			personal := []byte(`{"userSettings":{"keep":true}}`)
-			if err := writeAtomic(a.antigravityUserConfigPath(), personal); err != nil {
+			if err := configfile.WriteAtomic(a.antigravityUserConfigPath(), personal); err != nil {
 				t.Fatal(err)
 			}
 			if wasEnabled {

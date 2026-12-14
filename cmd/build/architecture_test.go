@@ -23,7 +23,7 @@ func TestReleaseArchitecturePlansSupportAppleSiliconAndWindows(t *testing.T) {
 	for _, tc := range []struct {
 		target, arch, name string
 		arches             []string
-	}{{"darwin", "", macZIP, []string{"arm64"}}, {"darwin", "arm64", macZIP, []string{"arm64"}}, {"windows", "", "Kobashi.exe", []string{"amd64"}}, {"windows", "amd64", "Kobashi.exe", []string{"amd64"}}} {
+	}{{"darwin", "", macZIP, []string{"arm64"}}, {"darwin", "arm64", macZIP, []string{"arm64"}}, {"windows", "", "Bifrost.exe", []string{"amd64"}}, {"windows", "amd64", "Bifrost.exe", []string{"amd64"}}} {
 		p, err := planRelease(tc.target, tc.arch)
 		if err != nil || p.Filename != tc.name || !reflect.DeepEqual(p.Architectures, tc.arches) {
 			t.Fatal(tc, p, err)
@@ -65,7 +65,7 @@ func TestSingleMacPublishKeepsWindowsAndRefreshesDigests(t *testing.T) {
 	if err := publishReleases(dist, map[string]string{macZIP: filepath.Join(scratch, macZIP)}, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"Kobashi.exe"} {
+	for _, name := range []string{"Bifrost.exe"} {
 		data, _ := os.ReadFile(filepath.Join(dist, name))
 		if string(data) != "old "+name {
 			t.Fatal("overwrote other release", name)
@@ -165,21 +165,21 @@ func TestMacArchitectureReaderAcceptsThinAndUniversalLaunchers(t *testing.T) {
 	}
 }
 
-func TestDockIconGeometryRejectsPortraitArtworkStretch(t *testing.T) {
-	source := image.NewNRGBA(image.Rect(0, 0, 804, 1024))
-	blue := image.NewUniform(color.NRGBA{114, 148, 255, 255})
-	draw.Draw(source, source.Bounds(), blue, image.Point{}, draw.Src)
+func TestDockIconGeometry(t *testing.T) {
+	source := image.NewNRGBA(image.Rect(0, 0, 824, 824))
+	draw.Draw(source, source.Bounds(), image.Black, image.Point{}, draw.Src)
+	source.Set(412, 276, color.White)
 	master := image.NewNRGBA(image.Rect(0, 0, 1024, 1024))
-	draw.Draw(master, image.Rect(100, 100, 924, 924), image.White, image.Point{}, draw.Src)
-	draw.Draw(master, image.Rect(229, 182, 747, 842), blue, image.Point{}, draw.Src)
+	draw.Draw(master, image.Rect(100, 100, 924, 924), source, image.Point{}, draw.Src)
 	if err := verifyIconComposition(source, master); err != nil {
 		t.Fatal(err)
 	}
-	stretched := image.NewNRGBA(master.Bounds())
-	draw.Draw(stretched, image.Rect(100, 100, 924, 924), image.White, image.Point{}, draw.Src)
-	draw.Draw(stretched, image.Rect(158, 182, 818, 842), blue, image.Point{}, draw.Src)
-	if err := verifyIconComposition(source, stretched); err == nil {
-		t.Fatal("accepted the previous 660 by 660 distortion")
+	master.Set(512, 376, color.Black)
+	if verifyIconComposition(source, master) == nil {
+		t.Fatal("lost star")
+	}
+	if verifyIconComposition(image.NewNRGBA(image.Rect(0, 0, 804, 1024)), master) == nil {
+		t.Fatal("accepted portrait stretch")
 	}
 }
 

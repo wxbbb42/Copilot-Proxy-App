@@ -1,10 +1,15 @@
-// Appended to production AppDelegate in a disposable bundle by visual-check.cjs.
+import Cocoa
+
+// Compiled alongside production AppDelegate in a disposable bundle by visual-check.cjs.
 // No startServer or real request is ever invoked by this harness.
 final class VisualNative: AppDelegate {
     var fixtures: [(String,String)] = []
     var index = 0
     let output = URL(fileURLWithPath:CommandLine.arguments[1])
-    let fixedPhase = Double(CommandLine.arguments[2]) ?? 1.25
+    let captureMotion = CommandLine.arguments.contains("--motion")
+    var fixedPhase: Double {
+        captureMotion ? Double(index % 72) / 20 : (Double(CommandLine.arguments[2]) ?? 1.25)
+    }
     let fontVariants: [(String,NSFont)] = [
         ("system-mono-heavy",.monospacedSystemFont(ofSize:32,weight:.heavy)),
         ("system-mono-bold",.monospacedSystemFont(ofSize:32,weight:.bold)),
@@ -23,9 +28,11 @@ final class VisualNative: AppDelegate {
         guard createWindow() else {exit(1)}
         startupState = .ready
         dither.frozen=true
-        window.title="Kobashi Native Visual Test — isolated"
-        if testingFonts {fixtures=fontVariants.map{_ in ("dark","device")}}
-        else {for theme in ["light","dark"] {for view in ["connected","idle","token","device","no-usage","hover","workbuddy-hover","token-error","connected-launch-error","all-paused"] {fixtures.append((theme,view))}}}
+        window.title="Bifröst Native Visual Test — isolated"
+        if captureMotion {
+            fixtures = ["idle","connected"].flatMap { Array(repeating: ("dark", $0), count: 72) }
+        } else if testingFonts {fixtures=fontVariants.map{_ in ("dark","device")}}
+        else {for theme in ["light","dark"] {for view in ["connected","idle","token","device","no-usage","hover","workbuddy-hover","token-error","connected-launch-error","all-paused","settings"] {fixtures.append((theme,view))}}}
         nextFixture()
     }
     func nextFixture() {
@@ -36,6 +43,7 @@ final class VisualNative: AppDelegate {
                 "claudeEnabled":view != "all-paused","codexEnabled":view != "all-paused","grokEnabled":false,"antigravityEnabled":false,"workbuddyEnabled":view=="workbuddy-hover","desktopLaunchSupported":true,
                 "claudeDesktopLaunchSupported":true,"grokDesktopLaunchSupported":true,"antigravityDesktopLaunchSupported":true,"workbuddyDesktopLaunchSupported":true]
         if view != "no-usage" {status["usage"]=["creditsUsed":1200.5,"entitlement":1000000,"unlimited":false]}
+        settings = ["startAtLogin":false, "closeToTray":true]
         notice=""; tokenInvalid=false; busy=false
         (controls["token"] as? NSTextField)?.stringValue=view=="token-error" ? "example":""
         if view=="token-error" {tokenInvalid=true;notice="That token isn't valid. Check you copied the whole thing."}
@@ -52,14 +60,17 @@ final class VisualNative: AppDelegate {
             (controls[key] as? NativeButton)?.setHover((view=="hover" && key=="claudeLaunch") || (view=="workbuddy-hover" && key=="workbuddyLaunch"))
         }
         dither.phase=fixedPhase;dither.timer?.invalidate();dither.timer=nil;dither.needsDisplay=true
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
+        DispatchQueue.main.asyncAfter(deadline:.now() + (captureMotion && index % 72 != 0 ? 0.001 : 0.3)){
             self.dither.timer?.invalidate();self.dither.timer=nil;self.dither.phase=self.fixedPhase
             let content=self.window.contentView!
             content.needsDisplay=true;content.displayIfNeeded()
-            guard let bitmap=content.bitmapImageRepForCachingDisplay(in:content.bounds) else{exit(1)}
-            content.cacheDisplay(in:content.bounds,to:bitmap)
+            // The WebKit reference excludes the unified native titlebar.
+            let dashboard = content.convert(self.dashboardView.bounds, from: self.dashboardView)
+            guard let bitmap=content.bitmapImageRepForCachingDisplay(in:dashboard) else{exit(1)}
+            content.cacheDisplay(in:dashboard,to:bitmap)
             guard let srgb=bitmap.converting(to:.sRGB,renderingIntent:.default),let png=srgb.representation(using:.png,properties:[:]) else{exit(1)}
-            let filename=self.testingFonts ? "native-device-dark-"+self.fontVariants[self.index].0:"native-\(view)-\(theme)"
+            let filename = self.captureMotion ? String(format:"%@-%03d",view,self.index % 72) :
+                self.testingFonts ? "native-device-dark-"+self.fontVariants[self.index].0:"native-\(view)-\(theme)"
             try! png.write(to:self.output.appendingPathComponent(filename+".png"))
             let elements=self.controls.map{key,value -> [String:Any] in ["key":key,"x":value.frame.minX,"y":value.frame.minY,"width":value.frame.width,"height":value.frame.height,"hidden":value.isHidden]}
             let json=try! JSONSerialization.data(withJSONObject:["theme":theme,"view":view,"phase":self.fixedPhase,"elements":elements,"materialActive":self.materialIsActive,"providerPanel":["x":32,"y":165,"width":336,"height":260],"ditherVisible":false],options:[.prettyPrinted,.sortedKeys])
@@ -71,5 +82,5 @@ final class VisualNative: AppDelegate {
 let app=NSApplication.shared
 let subject=VisualNative()
 app.delegate=subject
-DispatchQueue.main.asyncAfter(deadline:.now()+30){fputs("Native visual timed out\n",stderr);exit(1)}
+DispatchQueue.main.asyncAfter(deadline:.now()+90){fputs("Native visual timed out\n",stderr);exit(1)}
 app.run()

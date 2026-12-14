@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	wbmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/workbuddy"
 )
 
 func workbuddyTestModel() object {
@@ -31,25 +33,25 @@ func workbuddyTestModel() object {
 }
 
 func TestWorkBuddyResponsesCatalogPublishesExactCapabilities(t *testing.T) {
-	models := workbuddyModels([]object{workbuddyTestModel()})
+	models := wbmodel.Models([]object{workbuddyTestModel()})
 	if len(models) != 1 {
 		t.Fatal(models)
 	}
 	model := models[0]
-	if model.ID != "gpt-6.2-sol" || model.ClientID != "GPT-6.2 Sol · Kobashi" || model.Format != "responses" || model.Endpoint != "/responses" || model.Input != 983040 || model.Output != 65536 {
+	if model.ID != "gpt-6.2-sol" || model.ClientID != "GPT-6.2 Sol · Bifröst" || model.Format != "responses" || model.Endpoint != "/responses" || model.Input != 983040 || model.Output != 65536 {
 		t.Fatalf("incorrect route: %+v", model)
 	}
 	if !reflect.DeepEqual(model.Efforts, []string{"low", "medium", "high", "xhigh", "max"}) {
 		t.Fatalf("incorrect efforts: %#v", model.Efforts)
 	}
-	entries, err := workbuddyConfigEntries(models, "http://127.0.0.1:18926/v1", "local-only-key")
+	entries, err := wbmodel.ConfigEntries(models, "http://127.0.0.1:18926/v1", "local-only-key")
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("entries: %v, %v", entries, err)
 	}
 	entry := entries[0]
-	if entry["id"] != model.ClientID || entry["name"] != model.ClientID || entry[workbuddyUpstreamField] != model.ID || entry["vendor"] != "OpenAI" || entry["api"] != "openai-responses" || entry["apiKey"] != "local-only-key" ||
+	if entry["id"] != model.ClientID || entry["name"] != model.ClientID || entry[wbmodel.UpstreamField] != model.ID || entry["vendor"] != "OpenAI" || entry["api"] != "openai-responses" || entry["apiKey"] != "local-only-key" ||
 		entry["supportsToolCall"] != true || entry["supportsImages"] != true || entry["supportsReasoning"] != true ||
-		number(entry["maxInputTokens"]) != 983040 || number(entry["maxOutputTokens"]) != 65536 || entry[workbuddyOwnerField] != workbuddyOwnerValue {
+		number(entry["maxInputTokens"]) != 983040 || number(entry["maxOutputTokens"]) != 65536 || entry[wbmodel.OwnerField] != wbmodel.OwnerValue {
 		t.Fatalf("incorrect config entry: %#v", entry)
 	}
 	if nested(entry, "relatedModels", "lite") != model.ClientID || nested(entry, "relatedModels", "reasoning") != model.ClientID {
@@ -60,10 +62,10 @@ func TestWorkBuddyResponsesCatalogPublishesExactCapabilities(t *testing.T) {
 		!reflect.DeepEqual(stringsOf(nested(entry, "reasoning", "supportedEfforts")), model.Efforts) {
 		t.Fatalf("incorrect reasoning declaration: %#v", entry["reasoning"])
 	}
-	if route := resolveWorkBuddyModel(models, "custom-local:"+model.ClientID); route == nil || route.ID != model.ID || route.ClientID != model.ClientID {
+	if route := wbmodel.ResolveWorkBuddyModel(models, "custom-local:"+model.ClientID); route == nil || route.ID != model.ID || route.ClientID != model.ClientID {
 		t.Fatalf("WorkBuddy custom prefix was not removed: %#v", route)
 	}
-	if legacy := resolveWorkBuddyModel(models, "custom-local:gpt-6.2-sol"); legacy == nil || legacy.ID != model.ID || legacy.ClientID != model.ID {
+	if legacy := wbmodel.ResolveWorkBuddyModel(models, "custom-local:gpt-6.2-sol"); legacy == nil || legacy.ID != model.ID || legacy.ClientID != model.ID {
 		t.Fatalf("legacy raw model ID no longer routes: %#v", legacy)
 	}
 }
@@ -73,12 +75,12 @@ func TestWorkBuddyClientAliasesAreCleanStableAndCollisionSafe(t *testing.T) {
 	first["id"], first["name"] = "gpt-first", "Same: Name"
 	second := clone(first)
 	second["id"] = "gpt-second"
-	models := workbuddyModels([]object{first, second})
+	models := wbmodel.Models([]object{first, second})
 	if len(models) != 2 || strings.Contains(models[0].ClientID, ":") || strings.Contains(models[1].ClientID, ":") || models[0].ClientID == models[1].ClientID {
 		t.Fatalf("client aliases are not clean and unique: %#v", models)
 	}
 	persisted := map[string]string{"Pinned Friendly · Kobashi": "gpt-first"}
-	models, err := assignWorkBuddyClientIDs(models, persisted)
+	models, err := wbmodel.AssignWorkBuddyClientIDs(models, persisted)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,18 +95,18 @@ func TestWorkBuddyNeonUsesResponsesFacadeForChatOnlyCopilotModel(t *testing.T) {
 	neon := clone(workbuddyTestModel())
 	neon["id"], neon["name"], neon["vendor"] = "gemini-4-neon", "Gemini 4 Neon", "Google"
 	neon["supported_endpoints"] = []any{"/chat/completions"}
-	models := workbuddyModels([]object{neon})
-	if len(models) != 1 || models[0].Format != "chat" || models[0].Endpoint != "/chat/completions" || workbuddyVendor(models[0]) != "Google" {
+	models := wbmodel.Models([]object{neon})
+	if len(models) != 1 || models[0].Format != "chat" || models[0].Endpoint != "/chat/completions" || wbmodel.WorkbuddyVendor(models[0]) != "Google" {
 		t.Fatalf("Neon Chat model was not published through the Responses facade: %#v", models)
 	}
-	entries, err := workbuddyConfigEntries(models, "http://127.0.0.1:18926/v1", "key")
+	entries, err := wbmodel.ConfigEntries(models, "http://127.0.0.1:18926/v1", "key")
 	if err != nil || len(entries) != 1 || entries[0]["api"] != "openai-responses" || entries[0]["vendor"] != "Google" || nested(entries[0], "reasoning", "defaultEffort") != "medium" {
 		t.Fatalf("Neon was not exposed as a native WorkBuddy Responses model: %#v, %v", entries, err)
 	}
 
 	// A model that offers both contracts stays on the native Responses path.
 	neon["supported_endpoints"] = []any{"/chat/completions", "/responses"}
-	models = workbuddyModels([]object{neon})
+	models = wbmodel.Models([]object{neon})
 	if len(models) != 1 || models[0].Format != "responses" || models[0].Endpoint != "/responses" {
 		t.Fatalf("Responses did not win over Chat: %#v", models)
 	}
@@ -113,8 +115,8 @@ func TestWorkBuddyNeonUsesResponsesFacadeForChatOnlyCopilotModel(t *testing.T) {
 func TestWorkBuddyMAIUsesMicrosoftVendorAndPinnedLocalIcon(t *testing.T) {
 	model := clone(workbuddyTestModel())
 	model["id"], model["name"], model["vendor"] = "mai-code-2", "MAI Code 2", "Microsoft"
-	models := workbuddyModels([]object{model})
-	entries, err := workbuddyConfigEntries(models, "http://127.0.0.1:18926/v1", "local-key")
+	models := wbmodel.Models([]object{model})
+	entries, err := wbmodel.ConfigEntries(models, "http://127.0.0.1:18926/v1", "local-key")
 	if err != nil || len(entries) != 1 {
 		t.Fatal(entries, err)
 	}
@@ -140,11 +142,11 @@ func TestWorkBuddyResponsesCatalogRejectsUnprovenModels(t *testing.T) {
 		for key, value := range patch {
 			model[key] = value
 		}
-		if got := workbuddyModels([]object{model}); len(got) != 0 {
+		if got := wbmodel.Models([]object{model}); len(got) != 0 {
 			t.Fatalf("ineligible model published for %#v: %#v", patch, got)
 		}
 	}
-	if entries, err := workbuddyConfigEntries(nil, "http://127.0.0.1:18926/v1", "key"); err == nil || entries != nil || err.Error() != "no_workbuddy_models" {
+	if entries, err := wbmodel.ConfigEntries(nil, "http://127.0.0.1:18926/v1", "key"); err == nil || entries != nil || err.Error() != "no_workbuddy_models" {
 		t.Fatalf("empty catalog accepted: %v, %v", entries, err)
 	}
 }

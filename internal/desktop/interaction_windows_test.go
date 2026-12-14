@@ -9,12 +9,12 @@ import (
 
 func TestAboutTextOwnsRemovedMainWindowMetadata(t *testing.T) {
 	got := aboutText("3.1.1", "2026-12-09")
-	for _, want := range []string{"Kobashi v3.1.1", "Released 2026-12-09", "Developer: xjin6", "https://github.com/xjin6/kobashi"} {
+	for _, want := range []string{"Bifröst v3.1.1", "Released 2026-12-09", "Based on Kobashi by xjin6", "https://github.com/wxbbb42/Copilot-Proxy-App"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("About text missing %q: %q", want, got)
 		}
 	}
-	if empty := aboutText("", ""); strings.Contains(empty, " v") || !strings.HasPrefix(empty, "Kobashi\r\n") {
+	if empty := aboutText("", ""); strings.Contains(empty, " v") || !strings.HasPrefix(empty, "Bifröst\r\n") {
 		t.Fatal("empty About metadata produced a fake version", empty)
 	}
 }
@@ -65,30 +65,30 @@ func TestProviderAccessibleLabelIncludesInlineStatus(t *testing.T) {
 func TestEveryProviderLauncherRequiresItsEnabledBridge(t *testing.T) {
 	status := map[string]any{"connected": true}
 	for _, row := range dashboardBridges {
-		status[row.supportField] = true
-		status[row.field] = false
+		status[row.Support] = true
+		status[row.Enabled()] = false
 	}
 	w := &Window{status: status}
 	for _, row := range dashboardBridges {
 		if w.bridgeLauncherEnabled(row.openID) {
-			t.Fatalf("%s launcher stayed active while its bridge was off", row.name)
+			t.Fatalf("%s launcher stayed active while its bridge was off", row.Name)
 		}
-		status[row.field] = true
+		status[row.Enabled()] = true
 		if !w.bridgeLauncherEnabled(row.openID) {
-			t.Fatalf("%s launcher did not activate with its bridge and desktop support enabled", row.name)
+			t.Fatalf("%s launcher did not activate with its bridge and desktop support enabled", row.Name)
 		}
-		status[row.supportField] = false
+		status[row.Support] = false
 		if w.bridgeLauncherEnabled(row.openID) {
-			t.Fatalf("%s launcher ignored missing desktop support", row.name)
+			t.Fatalf("%s launcher ignored missing desktop support", row.Name)
 		}
-		status[row.supportField] = true
-		status[row.field] = false
+		status[row.Support] = true
+		status[row.Enabled()] = false
 	}
 	status["connected"] = false
 	for _, row := range dashboardBridges {
-		status[row.field] = true
+		status[row.Enabled()] = true
 		if w.bridgeLauncherEnabled(row.openID) {
-			t.Fatalf("%s launcher ignored the disconnected account state", row.name)
+			t.Fatalf("%s launcher ignored the disconnected account state", row.Name)
 		}
 	}
 	if w.bridgeLauncherEnabled(-1) {

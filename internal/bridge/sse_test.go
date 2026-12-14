@@ -6,6 +6,10 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/responses"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
 )
 
 func TestParseStreamingErrorShapes(t *testing.T) {
@@ -47,17 +51,17 @@ func TestSSEFailureDetails(t *testing.T) {
 				"\r\n\r\nevent: error\r\nid: second\r\ndata: " + string(jsonBytes(detail)) + "\r\n\r\n"
 			var out bytes.Buffer
 			var observed []object
-			if err := normalizeSSE(strings.NewReader(source), &out, func(v object) { observed = append(observed, v) }); err != nil {
+			if err := responses.Normalize(strings.NewReader(source), &out, func(v object) { observed = append(observed, v) }); err != nil {
 				t.Fatal(err)
 			}
-			var frames []sseEvent
-			if err := readSSE(&out, func(e sseEvent) error { frames = append(frames, e); return nil }); err != nil {
+			var frames []sse.Event
+			if err := sse.Read(&out, func(e sse.Event) error { frames = append(frames, e); return nil }); err != nil {
 				t.Fatal(err)
 			}
 			if len(frames) != 2 || len(observed) != 2 {
 				t.Fatalf("lost error events: frames=%d observed=%d", len(frames), len(observed))
 			}
-			got, name := frames[0].data()
+			got, name := frames[0].Data()
 			if name != "response.failed" || nested(got, "response", "status") != "failed" ||
 				nested(got, "response", "id") != "r" || nested(got, "response", "error") != nil {
 				t.Fatalf("failure details not preserved: %s", jsonBytes(got))
@@ -65,10 +69,10 @@ func TestSSEFailureDetails(t *testing.T) {
 			if parseError(observed[0]) != nil || parseError(observed[1])["code"] != detail["code"] {
 				t.Fatal("error evidence was merged into a different frame")
 			}
-			if frames[0].separator != "\r\n" || frames[0].lines[1] != "id: first" {
+			if frames[0].Separator != "\r\n" || frames[0].Lines[1] != "id: first" {
 				t.Fatal("SSE framing changed")
 			}
-			got, _ = frames[1].data()
+			got, _ = frames[1].Data()
 			if !bytes.Equal(jsonBytes(got), jsonBytes(detail)) {
 				t.Fatal("following error event changed")
 			}
@@ -92,7 +96,7 @@ func TestSSEOtherFramesRemainUnchanged(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			var out bytes.Buffer
-			if err := normalizeSSE(strings.NewReader(source), &out, func(object) {}); err != nil {
+			if err := responses.Normalize(strings.NewReader(source), &out, func(object) {}); err != nil {
 				t.Fatal(err)
 			}
 			if out.String() != source {
@@ -116,12 +120,12 @@ func (w *brokenStreamWriter) Write([]byte) (int, error) {
 func TestSSEPendingFailurePreservesIOErrors(t *testing.T) {
 	source := "data: {\"type\":\"response.failed\",\"response\":{\"status\":\"failed\",\"error\":null}}\n\n"
 	var out bytes.Buffer
-	err := normalizeSSE(io.MultiReader(strings.NewReader(source), brokenStreamReader{}), &out, func(object) {})
+	err := responses.Normalize(io.MultiReader(strings.NewReader(source), brokenStreamReader{}), &out, func(object) {})
 	if !errors.Is(err, io.ErrUnexpectedEOF) || out.String() != source {
 		t.Fatal("lost pending failure or read error", err, out.String())
 	}
 	w := &brokenStreamWriter{}
-	err = normalizeSSE(strings.NewReader(source+"data: {\"type\":\"error\",\"code\":\"invalid_request_body\",\"message\":\"Failed\"}\n\n"), w, func(object) {})
+	err = responses.Normalize(strings.NewReader(source+"data: {\"type\":\"error\",\"code\":\"invalid_request_body\",\"message\":\"Failed\"}\n\n"), w, func(object) {})
 	if !errors.Is(err, io.ErrClosedPipe) || w.calls != 1 {
 		t.Fatal("lost or retried write error", err, w.calls)
 	}

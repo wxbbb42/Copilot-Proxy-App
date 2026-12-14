@@ -18,7 +18,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/xjin6/kobashi/internal/bridge"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/bridge"
 )
 
 var user = syscall.NewLazyDLL("user32.dll")
@@ -181,7 +181,7 @@ func proc(name string, args ...uintptr) uintptr {
 func wide(value string) *uint16 { p, _ := syscall.UTF16PtrFromString(value); return p }
 
 func ShowError(message string) {
-	proc("MessageBoxW", 0, uintptr(unsafe.Pointer(wide(message))), uintptr(unsafe.Pointer(wide("Kobashi"))), 0x10)
+	proc("MessageBoxW", 0, uintptr(unsafe.Pointer(wide(message))), uintptr(unsafe.Pointer(wide("Bifröst"))), 0x10)
 }
 func FocusExisting() bool {
 	h := proc("FindWindowW", uintptr(unsafe.Pointer(wide("KobashiNativeWindow"))), 0)
@@ -254,13 +254,13 @@ func (w *Window) build() error {
 		id, x, y, width, height int
 		style                   uintptr
 	}{
-		{"STATIC", "Kobashi", "all", 1, 28, 20, 170, 28, 0},
+		{"STATIC", "Bifröst", "all", 1, 28, 20, 170, 28, 0},
 		{"BUTTON", "Toggle light/dark &mode", "all", idTheme, 336, 19, 32, 32, 0x10000},
-		{"STATIC", "Starting Kobashi…", "starting", idStartingTitle, 32, 215, 336, 20, 1},
+		{"STATIC", "Starting Bifröst…", "starting", idStartingTitle, 32, 215, 336, 20, 1},
 		{"STATIC", "Restoring your saved connection.", "starting", idStartingDetail, 32, 243, 336, 18, 1},
-		{"BUTTON", "Connect with &GitHub", "sign-in", idConnect, 80, 230, 240, 42, 0x10000 | 1},
-		{"STATIC", "Have an access token?", "idle", 3, 99, 292, 119, 24, 0},
-		{"BUTTON", "Paste it instead", "idle", idTokenView, 218, 292, 91, 24, 0x10000},
+		{"BUTTON", "Connect with &GitHub", "sign-in", idConnect, 80, 266, 240, 42, 0x10000 | 1},
+		{"STATIC", "Have an access token?", "idle", 3, 99, 328, 119, 24, 0},
+		{"BUTTON", "Paste it instead", "idle", idTokenView, 218, 328, 91, 24, 0x10000},
 		{"STATIC", "Access token", "token", 4, 60, 270, 280, 12, 0},
 		{"EDIT", "", "token", idToken, 74, 300, 252, 16, 0x10000 | 0x80 | 0x20},
 		{"BUTTON", "Connect", "token", idLogin, 60, 339, 280, 41, 0x10000 | 1},
@@ -283,12 +283,12 @@ func (w *Window) build() error {
 		{"BUTTON", "Open WorkBuddy", "connected", idOpenWorkBuddy, 45, 383, 32, 32, 0x10000},
 		{"STATIC", "Settings", "settings", 9, 32, 60, 260, 32, 0},
 		{"BUTTON", "&Start at login", "settings", idStartup, 32, 100, 336, 88, 0x10000 | 3},
-		{"STATIC", "Start Kobashi when you sign in to your computer.", "settings", 10, 48, 138, 268, 34, 0x100},
+		{"STATIC", "Start Bifröst when you sign in to your computer.", "settings", 10, 48, 138, 268, 34, 0x100},
 		{"BUTTON", "&Close to system tray", "settings", idTray, 32, 200, 336, 88, 0x10000 | 3},
 		{"STATIC", "Keep bridges running when the window is closed.", "settings", 11, 48, 238, 268, 34, 0x100},
 		{"STATIC", "", "all", 12, 32, 373, 336, 42, 0},
 		{"BUTTON", "&Done", "settings", idDone, 32, 326, 336, 38, 0x10000},
-		{"BUTTON", "&Quit Kobashi", "settings", idQuit, 144, 372, 112, 24, 0x10000},
+		{"BUTTON", "&Quit Bifröst", "settings", idQuit, 144, 372, 112, 24, 0x10000},
 	}
 	for _, item := range items {
 		if err := w.add(item.class, item.title, item.view, item.id, item.x, item.y, item.width, item.height, item.style); err != nil {
@@ -343,7 +343,7 @@ func (w *Window) fonts() {
 func (w *Window) addTray() error {
 	n := notifyIcon{HWnd: w.Handle, ID: 1, Flags: 7, Message: trayMessage, Icon: w.smallIcon}
 	n.Size = uint32(unsafe.Sizeof(n))
-	copy(n.Tip[:], syscall.StringToUTF16("Kobashi"))
+	copy(n.Tip[:], syscall.StringToUTF16("Bifröst"))
 	ok, _, err := shell.NewProc("Shell_NotifyIconW").Call(0, uintptr(unsafe.Pointer(&n)))
 	w.tray = ok != 0
 	if !w.tray {
@@ -422,7 +422,7 @@ func (w *Window) post(path string, value map[string]any) {
 	if name := launchName(path); name != "" {
 		w.launchErrorID = 0
 		w.launchRestartID = 0
-		w.pendingLaunchID = map[string]int{"/api/claude/open": idOpenClaude, "/api/codex/open": idOpenCodex, "/api/grok/open": idOpenGrok, "/api/antigravity/open": idOpenAntigravity, "/api/workbuddy/open": idOpenWorkBuddy}[path]
+		w.pendingLaunchID = launcherID(path)
 		w.notice = "Opening " + name + "…"
 	}
 	w.render()
@@ -471,7 +471,8 @@ func (w *Window) render() {
 			w.pageAt = time.Time{}
 		}
 	}
-	for i, field := range []string{"claudeEnabled", "codexEnabled", "grokEnabled", "antigravityEnabled", "workbuddyEnabled"} {
+	for i, row := range dashboardBridges {
+		field := row.Enabled()
 		on := w.status[field] == true
 		if w.visualInitialized && on != w.lastToggle[i] {
 			from := w.toggleAmount(i, w.lastToggle[i])
@@ -534,11 +535,9 @@ func (w *Window) render() {
 			proc("SendMessageW", w.control(id), 0xf1, n, 0)
 		}
 	}
-	check(idCodex, w.status["codexEnabled"])
-	check(idClaude, w.status["claudeEnabled"])
-	check(idGrok, w.status["grokEnabled"])
-	check(idAntigravity, w.status["antigravityEnabled"])
-	check(idWorkBuddy, w.status["workbuddyEnabled"])
+	for _, row := range dashboardBridges {
+		check(row.id, w.status[row.Enabled()])
+	}
 	w.syncBridgeAccessibility()
 	check(idStartup, w.settings["startAtLogin"])
 	check(idTray, w.settings["closeToTray"])
@@ -559,7 +558,7 @@ func (w *Window) render() {
 	}
 	notice := w.notice
 	if notice == "" && w.view == "starting" {
-		notice = "Starting Kobashi…"
+		notice = "Starting Bifröst…"
 	}
 	if notice == "" {
 		notice = text(w.status["error"])
@@ -616,7 +615,7 @@ func (w *Window) accept(e event) {
 	if e.err != nil {
 		w.notice = e.err.Error()
 		if launchName(e.path) != "" {
-			w.launchErrorID = map[string]int{"/api/claude/open": idOpenClaude, "/api/codex/open": idOpenCodex, "/api/grok/open": idOpenGrok, "/api/antigravity/open": idOpenAntigravity, "/api/workbuddy/open": idOpenWorkBuddy}[e.path]
+			w.launchErrorID = launcherID(e.path)
 			w.noticeUntil = time.Now().Add(6 * time.Second)
 		}
 		if e.path == "/api/token-login" {
@@ -701,7 +700,8 @@ func (w *Window) accept(e event) {
 		}
 		w.noticeUntil = time.Now().Add(6 * time.Second)
 	case "/api/toggle-codex", "/api/toggle-claude", "/api/toggle-grok", "/api/toggle-antigravity", "/api/toggle-workbuddy":
-		for _, field := range []string{"codexEnabled", "claudeEnabled", "grokEnabled", "antigravityEnabled", "workbuddyEnabled"} {
+		for _, row := range dashboardBridges {
+			field := row.Enabled()
 			if enabled, ok := e.value[field].(bool); ok {
 				w.status[field] = enabled
 			}
@@ -729,6 +729,18 @@ func (w *Window) restoreFocus() {
 	}
 }
 func (w *Window) command(id int) {
+	for _, row := range dashboardBridges {
+		if id == row.id {
+			w.post(row.Toggle(), map[string]any{})
+			return
+		}
+		if id == row.openID {
+			if w.bridgeLauncherEnabled(id) {
+				w.post(row.Open(), map[string]any{})
+			}
+			return
+		}
+	}
 	switch id {
 	case 10:
 		proc("SendMessageW", w.control(idStartup), 0xf5, 0, 0)
@@ -767,36 +779,6 @@ func (w *Window) command(id int) {
 			w.notice = err.Error()
 			w.render()
 		}
-	case idCodex:
-		w.post("/api/toggle-codex", map[string]any{})
-	case idClaude:
-		w.post("/api/toggle-claude", map[string]any{})
-	case idGrok:
-		w.post("/api/toggle-grok", map[string]any{})
-	case idAntigravity:
-		w.post("/api/toggle-antigravity", map[string]any{})
-	case idWorkBuddy:
-		w.post("/api/toggle-workbuddy", map[string]any{})
-	case idOpenClaude:
-		if w.bridgeLauncherEnabled(idOpenClaude) {
-			w.post("/api/claude/open", map[string]any{})
-		}
-	case idOpenCodex:
-		if w.bridgeLauncherEnabled(idOpenCodex) {
-			w.post("/api/codex/open", map[string]any{})
-		}
-	case idOpenGrok:
-		if w.bridgeLauncherEnabled(idOpenGrok) {
-			w.post("/api/grok/open", map[string]any{})
-		}
-	case idOpenAntigravity:
-		if w.bridgeLauncherEnabled(idOpenAntigravity) {
-			w.post("/api/antigravity/open", map[string]any{})
-		}
-	case idOpenWorkBuddy:
-		if w.bridgeLauncherEnabled(idOpenWorkBuddy) {
-			w.post("/api/workbuddy/open", map[string]any{})
-		}
 	case idDisconnect:
 		w.post("/api/disconnect", map[string]any{})
 	case idSettings:
@@ -815,7 +797,7 @@ func (w *Window) command(id int) {
 		mode := nextAppearance(text(w.status["appearance"]), systemDark())
 		w.post("/api/appearance", map[string]any{"appearance": mode})
 	case idProject:
-		if err := OpenURL("https://github.com/xjin6/kobashi"); err != nil {
+		if err := OpenURL("https://github.com/wxbbb42/Copilot-Proxy-App"); err != nil {
 			w.notice = err.Error()
 			w.render()
 		}
@@ -1028,6 +1010,12 @@ func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 					proc("RedrawWindow", hwnd, 0, 0, 0x85)
 				} else {
 					_, _, usage := w.usage()
+					if portalView(w.view) {
+						r := rect{0, 0, int32(400 * w.dpi / 96), int32(276 * w.dpi / 96)}
+						proc("InvalidateRect", hwnd, uintptr(unsafe.Pointer(&r)), 0)
+					} else if w.view == "connected" {
+						proc("InvalidateRect", w.control(1), 0, 0)
+					}
 					if w.view == "connected" {
 						for i := 0; i < len(dashboardBridges); i++ {
 							y := int(dashboardPanelTop(i, usage))
@@ -1186,7 +1174,7 @@ func Run(app *bridge.App, hidden bool) error {
 		return err
 	}
 	defer user.NewProc("UnregisterClassW").Call(uintptr(unsafe.Pointer(wide("KobashiNativeWindow"))), 0)
-	h, _, err := user.NewProc("CreateWindowExW").Call(0x10000, uintptr(unsafe.Pointer(wide("KobashiNativeWindow"))), uintptr(unsafe.Pointer(wide("Kobashi"))), 0x02ca0000, 100, 100, 400, dashboardHeight, 0, 0, 0, 0)
+	h, _, err := user.NewProc("CreateWindowExW").Call(0x10000, uintptr(unsafe.Pointer(wide("KobashiNativeWindow"))), uintptr(unsafe.Pointer(wide("Bifröst"))), 0x02ca0000, 100, 100, 400, dashboardHeight, 0, 0, 0, 0)
 	if h == 0 {
 		return err
 	}

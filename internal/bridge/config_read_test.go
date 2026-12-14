@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
 func TestSettingsReadRetriesPartialWritesAndReturnsFreshCompleteBytes(t *testing.T) {
@@ -43,7 +45,7 @@ func TestSettingsRetryReopensTheRealFileAfterWriterCompletes(t *testing.T) {
 	calls, waits := 0, 0
 	value, source, err := readSettingsObjectWithRetry(file, func(path string) ([]byte, error) {
 		calls++
-		return readOptional(path)
+		return configfile.ReadOptional(path)
 	}, func(delay time.Duration) {
 		waits++
 		if delay != 20*time.Millisecond {
@@ -72,7 +74,7 @@ func TestSettingsPersistentSyntaxFailureHasBoundedRetriesAndNoMutation(t *testin
 	}
 	calls := 0
 	var waits []time.Duration
-	value, source, err := readSettingsObjectWithRetry(file, func(path string) ([]byte, error) { calls++; return readOptional(path) }, func(delay time.Duration) { waits = append(waits, delay) })
+	value, source, err := readSettingsObjectWithRetry(file, func(path string) ([]byte, error) { calls++; return configfile.ReadOptional(path) }, func(delay time.Duration) { waits = append(waits, delay) })
 	if err == nil || err.Error() != "invalid JSON configuration: "+file || value != nil || !bytes.Equal(source, broken) || calls != 5 {
 		t.Fatal(value, string(source), calls, err)
 	}
@@ -140,10 +142,10 @@ func TestClaudeRestoreNeverReplacesPersistentlyInvalidSettingsOrBackup(t *testin
 	a := testApp(t, func(*http.Request) (*http.Response, error) { return nil, errors.New("network forbidden") })
 	file := filepath.Join(a.options.Home, ".claude", "settings.json")
 	broken, backup := []byte(`{"env":`), []byte(`{"env":{"CUSTOM":"original"},"permissions":{"allow":["keep"]}}`)
-	if err := writeAtomic(file, broken); err != nil {
+	if err := configfile.WriteAtomic(file, broken); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeAtomic(file+".bak", backup); err != nil {
+	if err := configfile.WriteAtomic(file+".bak", backup); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.restoreClaude(); err == nil || err.Error() != "invalid JSON configuration: "+file {
@@ -165,7 +167,7 @@ func TestClaudeDesktopInjectionSurvivesPersistentInvalidCLISettings(t *testing.T
 	broken := []byte(`{"env":{"CUSTOM":"keep"}}
 {"runtime":true}
 `)
-	if err := writeAtomic(settings, broken); err != nil {
+	if err := configfile.WriteAtomic(settings, broken); err != nil {
 		t.Fatal(err)
 	}
 	dirs := claudeDesktopDirs(a.options.Home, runtime.GOOS, "")

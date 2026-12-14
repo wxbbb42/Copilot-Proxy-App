@@ -1,18 +1,24 @@
 package bridge
 
-// CC Switch's AgyAdapter (MIT; see THIRD_PARTY_NOTICES.md) uses Antigravity's
-// own OpenAI Chat codec when the upstream speaks Chat. Only a selected
-// @effort changes the upstream model ID and reasoning_effort. The two
-// Copilot-specific repairs below are limited to tool declarations and names.
 import (
 	"errors"
 	"io"
 	"sort"
 	"strings"
+
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
+	toolwire "github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/tools"
+	agymodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/antigravity"
 )
 
-func nativeAgyPayload(raw []byte, body object, route antigravityModel) ([]byte, antigravityToolNames, error) {
-	var names antigravityToolNames
+// CC Switch's AgyAdapter (MIT; see THIRD_PARTY_NOTICES.md) uses Antigravity's
+// own OpenAI Chat codec when the upstream speaks Chat. Only a selected
+// @effort changes the upstream model ID and reasoning_effort. The two
+// Copilot-specific repairs below are limited to tool declarations and names.
+
+func nativeAgyPayload(raw []byte, body object, route agymodel.Model) ([]byte, toolwire.Names, error) {
+	var names toolwire.Names
 	if len(arr(body["messages"])) == 0 {
 		return nil, names, errors.New("Chat Completions requires a non-empty messages array")
 	}
@@ -25,7 +31,7 @@ func nativeAgyPayload(raw []byte, body object, route antigravityModel) ([]byte, 
 	if route.Effort != "" {
 		body["model"], body["reasoning_effort"] = route.Model["id"], route.Effort
 		changed = true
-	} else if effort := str(body["reasoning_effort"]); effort != "" && !contains(stringsOf(advertisedEfforts(route.Model)), effort) {
+	} else if effort := str(body["reasoning_effort"]); effort != "" && !contains(stringsOf(catalog.AdvertisedEfforts(route.Model)), effort) {
 		return nil, names, errors.New("Unsupported reasoning level for this Copilot model")
 	}
 	// Most clients already supply Chat-safe names and complete root schemas.
@@ -40,7 +46,7 @@ func nativeAgyPayload(raw []byte, body object, route antigravityModel) ([]byte, 
 			continue
 		}
 		fn := obj(obj(item)["function"])
-		if antigravityRootProperties(fn) {
+		if toolwire.EnsureRootProperties(fn) {
 			changed = true
 		}
 		function(fn)
@@ -55,13 +61,13 @@ func nativeAgyPayload(raw []byte, body object, route antigravityModel) ([]byte, 
 	for _, fn := range fields {
 		list = append(list, str(fn["name"]))
 	}
-	names, err := antigravityNameMap(list)
+	names, err := toolwire.NewNames(list)
 	if err != nil {
 		return nil, names, err
 	}
 	for _, fn := range fields {
 		n := str(fn["name"])
-		if wire := names.wire(n); wire != n {
+		if wire := names.Wire(n); wire != n {
 			fn["name"] = wire
 			changed = true
 		}
@@ -107,14 +113,14 @@ func nativeAgyStream(input io.Reader, output io.Writer, aliases map[string]strin
 	type slot struct{ choice, call int }
 	pending := map[slot]string{}
 	resolved := map[slot]bool{}
-	err := readSSE(input, func(event sseEvent) error {
+	err := sse.Read(input, func(event sse.Event) error {
 		var data []string
-		for _, line := range event.lines {
+		for _, line := range event.Lines {
 			if s, ok := strings.CutPrefix(line, "data:"); ok {
 				data = append(data, strings.TrimPrefix(s, " "))
 			}
 		}
-		raw := event.raw
+		raw := event.Raw
 		payload := strings.Join(data, "\n")
 		if payload == "[DONE]" && len(pending) > 0 {
 			return errors.New("Copilot ended before completing a tool-call choice")
@@ -193,8 +199,8 @@ func nativeAgyStream(input io.Reader, output io.Writer, aliases map[string]strin
 				}
 			}
 			if changed {
-				e := event.withData(body)
-				raw = strings.Join(e.lines, e.lineEnding) + e.suffix
+				e := event.WithData(body)
+				raw = strings.Join(e.Lines, e.LineEnding) + e.Suffix
 			}
 		}
 		_, err := io.WriteString(output, raw)

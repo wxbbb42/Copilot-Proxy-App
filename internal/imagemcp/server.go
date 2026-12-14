@@ -41,7 +41,7 @@ type Tool struct {
 	client  *http.Client
 }
 
-var Description = "Generate or edit an image through Kobashi's GitHub Copilot image model. Use this directly when the user asks to create, draw, render, restyle, or edit an image. It needs neither OPENAI_API_KEY nor a third-party plugin. The result includes a preview and a saved local file."
+var Description = "Generate or edit an image through Bifröst's GitHub Copilot image model. Use this directly when the user asks to create, draw, render, restyle, or edit an image. It needs neither OPENAI_API_KEY nor a third-party plugin. The result includes a preview and a saved local file."
 var Schema = value{"type": "object", "properties": value{
 	"prompt":                 value{"type": "string", "description": "A precise description of the image to generate or the edit to apply."},
 	"referenced_image_paths": value{"type": "array", "maxItems": 5, "items": value{"type": "string"}, "description": "Optional PNG, JPEG, or WebP paths under ~/.kobashi/generated_images only (maximum 5). Copy any project image there with normal permission-controlled file tools first."},
@@ -184,7 +184,7 @@ func (t *Tool) references(ctx context.Context, paths []string) ([]value, error) 
 	}
 	rootPath, e := filepath.EvalSymlinks(t.output)
 	if e != nil {
-		return nil, errors.New("Kobashi generated-image directory is unavailable for editing")
+		return nil, errors.New("Bifröst generated-image directory is unavailable for editing")
 	}
 	root, e := os.OpenRoot(rootPath)
 	if e != nil {
@@ -202,7 +202,7 @@ func (t *Tool) references(ctx context.Context, paths []string) ([]value, error) 
 		}
 		rel, e := filepath.Rel(rootPath, real)
 		if e != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-			return nil, errors.New("reference images must come from the Kobashi generated-image directory")
+			return nil, errors.New("reference images must come from the Bifröst generated-image directory")
 		}
 		// OpenRoot also prevents symlink escapes between checking and opening.
 		f, e := root.Open(rel)
@@ -237,7 +237,7 @@ func (t *Tool) references(ctx context.Context, paths []string) ([]value, error) 
 }
 
 func toolError(err error) value {
-	return value{"isError": true, "content": []value{{"type": "text", "text": "Kobashi image generation failed: " + err.Error()}}}
+	return value{"isError": true, "content": []value{{"type": "text", "text": "Bifröst image generation failed: " + err.Error()}}}
 }
 func (t *Tool) Call(ctx context.Context, raw value) value {
 	result, err := t.generate(ctx, raw)
@@ -297,7 +297,7 @@ func (t *Tool) generate(parent context.Context, raw value) (value, error) {
 		Message, Model, Quality, Size, Background string
 	}
 	if json.Unmarshal(data, &payload) != nil {
-		return nil, fmt.Errorf("Kobashi image gateway returned invalid JSON (HTTP %d)", response.StatusCode)
+		return nil, fmt.Errorf("Bifröst image gateway returned invalid JSON (HTTP %d)", response.StatusCode)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		message := payload.Error.Message
@@ -305,7 +305,7 @@ func (t *Tool) generate(parent context.Context, raw value) (value, error) {
 			message = payload.Message
 		}
 		if message == "" {
-			message = fmt.Sprintf("Kobashi image gateway returned HTTP %d", response.StatusCode)
+			message = fmt.Sprintf("Bifröst image gateway returned HTTP %d", response.StatusCode)
 		}
 		if len(message) > 1000 {
 			message = message[:1000]
@@ -341,7 +341,7 @@ func (t *Tool) generate(parent context.Context, raw value) (value, error) {
 		return nil, e
 	}
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return nil, errors.New("Kobashi generated-image directory must be a real directory")
+		return nil, errors.New("Bifröst generated-image directory must be a real directory")
 	}
 	root, e := os.OpenRoot(t.output)
 	if e != nil {
@@ -462,7 +462,7 @@ func Run(parent context.Context, input io.Reader, output io.Writer, options Opti
 		case "ping":
 			write(rpcResult(id, value{}))
 		case "tools/list":
-			write(rpcResult(id, value{"tools": []value{{"name": "imagegen", "title": "Kobashi Image Generation", "description": Description, "inputSchema": Schema}}}))
+			write(rpcResult(id, value{"tools": []value{{"name": "imagegen", "title": "Bifröst Image Generation", "description": Description, "inputSchema": Schema}}}))
 		case "tools/call":
 			if params["name"] != "imagegen" {
 				write(rpcError(id, -32602, "Unknown tool"))

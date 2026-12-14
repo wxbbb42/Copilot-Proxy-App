@@ -64,16 +64,10 @@ def icns_profiles(filename):
 
 
 def original_master(source):
-    # Copied from 52b60cc:scripts/build-mac-app.sh, unchanged geometry/filter.
-    canvas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    background = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    ImageDraw.Draw(background).rounded_rectangle(
-        [(100, 100), (923, 923)], 185, fill=(255, 255, 255, 255)
-    )
-    canvas.alpha_composite(background)
+    canvas = Image.new("RGBA", (1024, 1024))
     artwork = Image.open(source).convert("RGBA")
-    artwork.thumbnail((660, 660), Image.Resampling.LANCZOS)
-    x, y = (1024 - artwork.width) // 2 - 24, (1024 - artwork.height) // 2
+    assert artwork.size == (824,824)
+    x, y = 100, 100
     canvas.alpha_composite(artwork, (x, y))
     return canvas, {"artwork_size": list(artwork.size), "artwork_position": [x, y]}
 
@@ -119,7 +113,7 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     master, geometry = original_master(args.source)
-    reference_file = args.output / "v2.4.3-reference.png"
+    reference_file = args.output / "corona-reference.png"
     master.save(reference_file)
     reference_set = args.output / "reference.iconset"
     reference_set.mkdir(exist_ok=True)
@@ -150,7 +144,7 @@ def main():
             reference = Image.open(old_file).convert("RGBA")
             candidate = Image.open(native_roundtrip / old_file.name).convert("RGBA")
             report["icns_roundtrip"][old_file.name] = compare(reference, candidate)
-    panels = [("v2.4.3 reference", master)]
+    panels = [("Corona reference", master)]
     if args.before:
         panels.append(("Before: stretched", Image.open(args.before / "icon_512x512@2x.png").convert("RGBA")))
     panels.append(("After: native", Image.open(args.native / "icon_512x512@2x.png").convert("RGBA")))

@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
 func managedAuth(source []byte) bool {
@@ -19,17 +21,17 @@ func managedAuth(source []byte) bool {
 }
 func (a *App) migrateCodexAuth() error {
 	path := filepath.Join(a.options.CodexHome, "auth.json")
-	live, err := readOptional(path)
+	live, err := configfile.ReadOptional(path)
 	if err != nil || !managedAuth(live) {
 		return err
 	}
-	backup, err := readOptional(path + ".bak")
+	backup, err := configfile.ReadOptional(path + ".bak")
 	if err != nil {
 		return err
 	}
 	// A concurrent native login/logout wins over a legacy migration. Recovery
 	// backups survive both paths, matching the current Node implementation.
-	current, err := readOptional(path)
+	current, err := configfile.ReadOptional(path)
 	if err != nil {
 		return err
 	}
@@ -37,9 +39,9 @@ func (a *App) migrateCodexAuth() error {
 		return nil
 	}
 	if nativeAccountAuth(backup) {
-		return writeAtomic(path, backup)
+		return configfile.WriteAtomic(path, backup)
 	}
-	if err = removeOptional(path); err != nil {
+	if err = configfile.RemoveOptional(path); err != nil {
 		return err
 	}
 	a.report(errors.New("Codex ChatGPT login could not be recovered; sign in to Codex again to use the plugin store"))
@@ -66,7 +68,7 @@ func nativeAccountAuth(data []byte) bool {
 }
 
 func (a *App) nativeAuthPreference() (bool, error) {
-	b, err := readOptional(a.path("codex-native-auth.json"))
+	b, err := configfile.ReadOptional(a.path("codex-native-auth.json"))
 	if err != nil {
 		return false, err
 	}
@@ -86,36 +88,36 @@ func (a *App) nativeAuthPreference() (bool, error) {
 
 func (a *App) injectLegacyAuth() error {
 	path := filepath.Join(a.options.CodexHome, "auth.json")
-	live, err := readOptional(path)
+	live, err := configfile.ReadOptional(path)
 	if err != nil {
 		return err
 	}
 	if live != nil && !managedAuth(live) {
-		if err = writeAtomic(path+".bak", live); err != nil {
+		if err = configfile.WriteAtomic(path+".bak", live); err != nil {
 			return err
 		}
 	}
-	return writeJSON(path, object{"OPENAI_API_KEY": "PROXY_MANAGED"})
+	return configfile.WriteJSON(path, object{"OPENAI_API_KEY": "PROXY_MANAGED"})
 }
 func (a *App) restoreLegacyAuth() error {
 	path := filepath.Join(a.options.CodexHome, "auth.json")
-	live, err := readOptional(path)
+	live, err := configfile.ReadOptional(path)
 	if err != nil {
 		return err
 	}
-	saved, err := readOptional(path + ".bak")
+	saved, err := configfile.ReadOptional(path + ".bak")
 	if err != nil {
 		return err
 	}
 	if saved != nil && !managedAuth(saved) && (live == nil || managedAuth(live)) {
-		err = writeAtomic(path, saved)
+		err = configfile.WriteAtomic(path, saved)
 	} else if managedAuth(live) {
-		err = removeOptional(path)
+		err = configfile.RemoveOptional(path)
 	}
 	if err != nil {
 		return err
 	}
-	return removeOptional(path + ".bak")
+	return configfile.RemoveOptional(path + ".bak")
 }
 func (a *App) migrateCodexEnvironment() error {
 	records, err := a.environment()
@@ -189,16 +191,16 @@ func (a *App) injectCodex() error {
 		return err
 	}
 	configPath := filepath.Join(a.options.CodexHome, "config.toml")
-	source, err := readOptional(configPath)
+	source, err := configfile.ReadOptional(configPath)
 	if err != nil {
 		return err
 	}
 	if source != nil && !managedConfig(string(source)) {
-		if err = writeAtomic(configPath+".bak", source); err != nil {
+		if err = configfile.WriteAtomic(configPath+".bak", source); err != nil {
 			return err
 		}
 	} else if source == nil {
-		backup, e := readOptional(configPath + ".bak")
+		backup, e := configfile.ReadOptional(configPath + ".bak")
 		if e != nil {
 			return e
 		}
@@ -208,7 +210,7 @@ func (a *App) injectCodex() error {
 		}
 	}
 	args := []string{"--image-mcp", "--home", a.options.Home, "--port-offset", fmt.Sprint(a.options.Ports.Codex - 18921), "--bridge-pid", fmt.Sprint(os.Getpid())}
-	if err = writeAtomic(configPath, []byte(injectConfigOptions(string(source), a.options.Ports.Codex, a.path("codex-model-catalog.json"), nativeAuth, a.options.Executable, args))); err != nil {
+	if err = configfile.WriteAtomic(configPath, []byte(injectConfigOptions(string(source), a.options.Ports.Codex, a.path("codex-model-catalog.json"), nativeAuth, a.options.Executable, args))); err != nil {
 		return err
 	}
 	env := map[string]string{"NO_PROXY": "127.0.0.1,localhost"}
@@ -238,35 +240,35 @@ func (a *App) restoreCodex() error {
 		}
 	}
 	// Normal native shutdown never edits auth.json or its recovery backup.
-	live, err := readOptional(configPath)
+	live, err := configfile.ReadOptional(configPath)
 	if err != nil {
 		return err
 	}
-	backup, err := readOptional(configPath + ".bak")
+	backup, err := configfile.ReadOptional(configPath + ".bak")
 	if err != nil {
 		return err
 	}
 	if live != nil {
 		// Always preserve the file, including an empty user baseline.
-		err = writeAtomic(configPath, []byte(restoreConfig(string(live), string(backup), a.path("codex-model-catalog.json"))))
+		err = configfile.WriteAtomic(configPath, []byte(restoreConfig(string(live), string(backup), a.path("codex-model-catalog.json"))))
 	} else if backup != nil {
 		recovered := string(backup)
 		if managedConfig(recovered) {
 			recovered = restoreConfig(recovered, "", a.path("codex-model-catalog.json"))
 		}
-		err = writeAtomic(configPath, []byte(recovered))
+		err = configfile.WriteAtomic(configPath, []byte(recovered))
 	}
 	if err != nil {
 		return err
 	}
-	return errors.Join(removeOptional(configPath+".bak"), a.restoreEnvironment([]string{"NO_PROXY", "no_proxy", "OPENAI_API_KEY", "OPENAI_BASE_URL"}))
+	return errors.Join(configfile.RemoveOptional(configPath+".bak"), a.restoreEnvironment([]string{"NO_PROXY", "no_proxy", "OPENAI_API_KEY", "OPENAI_BASE_URL"}))
 }
 
 var claudeOverrides = []string{"ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_API_KEY", "ANTHROPIC_CUSTOM_HEADERS"}
 var errInvalidJSONConfiguration = errors.New("invalid JSON configuration")
 
 func readSettingsObject(path string) (object, []byte, error) {
-	return readSettingsObjectWithRetry(path, readOptional, time.Sleep)
+	return readSettingsObjectWithRetry(path, configfile.ReadOptional, time.Sleep)
 }
 
 // Claude and other configuration tools can truncate and rewrite settings.json
@@ -322,7 +324,7 @@ func (a *App) injectClaude() error {
 		// Desktop and CLI configuration are independent entry points. A broken
 		// user CLI file must remain byte-for-byte untouched, but must not prevent
 		// the valid Desktop profile from bypassing the first-party sign-in page.
-		log.Printf("Kobashi: Claude CLI configuration unavailable; Desktop profile remains active: %v", settingsError)
+		log.Printf("Bifröst: Claude CLI configuration unavailable; Desktop profile remains active: %v", settingsError)
 		return nil
 	}
 	return settingsError
@@ -337,7 +339,7 @@ func (a *App) injectClaudeSettings() error {
 	base := fmt.Sprintf("http://127.0.0.1:%d", a.options.Ports.Claude)
 	managed := nested(live, "env", "ANTHROPIC_BASE_URL") == base && nested(live, "env", "ANTHROPIC_AUTH_TOKEN") == "PROXY_MANAGED"
 	if source != nil && !managed {
-		if err = writeAtomic(path+".bak", source); err != nil {
+		if err = configfile.WriteAtomic(path+".bak", source); err != nil {
 			return err
 		}
 	}
@@ -351,7 +353,7 @@ func (a *App) injectClaudeSettings() error {
 	for _, key := range claudeOverrides {
 		delete(env, key)
 	}
-	if err = writeJSON(path, live); err != nil {
+	if err = configfile.WriteJSON(path, live); err != nil {
 		return err
 	}
 	return nil
@@ -364,7 +366,7 @@ func (a *App) restoreClaude() error {
 	if settingsError != nil && errors.Is(settingsError, errInvalidJSONConfiguration) && hadDesktopState && desktopError == nil {
 		// The invalid file could not have been written by this enable operation;
 		// preserve it exactly while allowing the owned Desktop profile to restore.
-		log.Printf("Kobashi: Claude CLI configuration remains invalid and unchanged while Desktop profile is restored: %v", settingsError)
+		log.Printf("Bifröst: Claude CLI configuration remains invalid and unchanged while Desktop profile is restored: %v", settingsError)
 		return nil
 	}
 	return errors.Join(desktopError, settingsError)
@@ -382,11 +384,11 @@ func (a *App) restoreClaudeSettings() error {
 	}
 	if source == nil {
 		if backup != nil {
-			if err = writeAtomic(path, backup); err != nil {
+			if err = configfile.WriteAtomic(path, backup); err != nil {
 				return err
 			}
 		}
-		return removeOptional(path + ".bak")
+		return configfile.RemoveOptional(path + ".bak")
 	}
 	env := obj(live["env"])
 	previous := obj(saved["env"])
@@ -414,10 +416,10 @@ func (a *App) restoreClaudeSettings() error {
 	if len(env) == 0 {
 		delete(live, "env")
 	}
-	if err = writeJSON(path, live); err != nil {
+	if err = configfile.WriteJSON(path, live); err != nil {
 		return err
 	}
-	return removeOptional(path + ".bak")
+	return configfile.RemoveOptional(path + ".bak")
 }
 
 type environmentRecord struct {
@@ -426,7 +428,7 @@ type environmentRecord struct {
 }
 
 func (a *App) environment() (map[string]environmentRecord, error) {
-	data, err := readOptional(a.path("environment.json"))
+	data, err := configfile.ReadOptional(a.path("environment.json"))
 	if err != nil {
 		return nil, err
 	}
@@ -469,7 +471,7 @@ func (a *App) injectEnvironment(values map[string]string) error {
 		record.Injected = value
 		records[key] = record
 		// Journal before mutation so cleanup remains possible after a failure.
-		if err = writeJSON(a.path("environment.json"), records); err != nil {
+		if err = configfile.WriteJSON(a.path("environment.json"), records); err != nil {
 			return err
 		}
 		if err = a.writeEnvironment(key, &value); err != nil {
@@ -501,12 +503,12 @@ func (a *App) restoreEnvironment(keys []string) error {
 			}
 		}
 		delete(records, key)
-		if err = writeJSON(a.path("environment.json"), records); err != nil {
+		if err = configfile.WriteJSON(a.path("environment.json"), records); err != nil {
 			return err
 		}
 	}
 	if len(records) == 0 {
-		return removeOptional(a.path("environment.json"))
+		return configfile.RemoveOptional(a.path("environment.json"))
 	}
 	return nil
 }

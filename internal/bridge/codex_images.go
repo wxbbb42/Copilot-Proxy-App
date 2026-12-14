@@ -8,7 +8,7 @@ import (
 const (
 	codexResponsesOutboundMaxBytes  = 28 << 20
 	codexResponsesOutboundMaxImages = 64
-	codexImageOmissionText          = "[Earlier image omitted by Kobashi to keep this Codex conversation within the Copilot request limit. Newer images and surrounding text remain available.]"
+	codexImageOmissionText          = "[Earlier image omitted by Bifröst to keep this Codex conversation within the Copilot request limit. Newer images and surrounding text remain available.]"
 )
 
 var errCodexResponsesRequestTooLarge = errors.New("Codex Responses request exceeds the Copilot payload limit")

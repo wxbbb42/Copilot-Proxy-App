@@ -9,6 +9,10 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/responses"
+	codexmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/codex"
 )
 
 func (a *App) codex(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +54,7 @@ func (a *App) codex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var requestBody object
-	alias := modelAlias{}
+	alias := responses.ModelAlias{}
 	token := ""
 	validResponsesRequest := false
 	decoder := json.NewDecoder(bytes.NewReader(body))
@@ -60,7 +64,7 @@ func (a *App) codex(w http.ResponseWriter, r *http.Request) {
 		if err := a.models.ensureSession(r.Context()); err != nil {
 			log.Printf("Codex capability lookup: %v", err)
 		}
-		routed, routeAlias, routeError := resolveServiceTier(requestBody, a.models.visible())
+		routed, routeAlias, routeError := codexmodel.ResolveServiceTier(requestBody, a.models.visible())
 		if routeError != nil {
 			respond(w, 400, object{"error": routeError})
 			return
@@ -107,7 +111,7 @@ func (a *App) codex(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if response.StatusCode == 400 || response.StatusCode == 403 || response.StatusCode == 404 || response.StatusCode == 410 {
-			data, e := readResponse(response, 16<<20)
+			data, e := copilot.ReadResponse(response, 16<<20)
 			if e != nil {
 				respond(w, 502, object{"error": e.Error()})
 				return
@@ -150,7 +154,7 @@ func (a *App) codex(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(response.StatusCode)
 		if normalize {
 			failureLogged := false
-			err = normalizeSSEAlias(response.Body, w, func(event object) {
+			err = responses.Stream(response.Body, w, func(event object) {
 				detail := parseError(event)
 				if detail == nil {
 					return
@@ -164,7 +168,7 @@ func (a *App) codex(w http.ResponseWriter, r *http.Request) {
 				}
 				_, rules, _ := repairRequest(requestBody, event)
 				a.models.observe(str(requestBody["model"]), token, 400, event, rules)
-			}, alias)
+			}, alias, nil)
 		} else {
 			_, err = io.Copy(w, response.Body)
 		}
@@ -243,7 +247,7 @@ func (a *App) claude(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if response.StatusCode != 200 {
-		data, e := readResponse(response, 16<<20)
+		data, e := copilot.ReadResponse(response, 16<<20)
 		if e != nil {
 			claudeError(w, 502, e.Error())
 			return
@@ -271,7 +275,7 @@ func (a *App) claude(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	data, err := readResponse(response, 64<<20)
+	data, err := copilot.ReadResponse(response, 64<<20)
 	if err != nil {
 		claudeError(w, 502, err.Error())
 		return

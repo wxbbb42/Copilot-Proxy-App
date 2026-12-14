@@ -13,12 +13,16 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+	wbmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/workbuddy"
 )
 
 func workbuddyTestEntry(id, gateway, key string) object {
 	return object{
 		"id": id, "name": "Managed", "vendor": "Kobashi", "url": gateway, "apiKey": key,
-		"api": "openai-responses", "supportsToolCall": true, workbuddyOwnerField: workbuddyOwnerValue, workbuddyUpstreamField: id,
+		"api": "openai-responses", "supportsToolCall": true, wbmodel.OwnerField: wbmodel.OwnerValue, wbmodel.UpstreamField: id,
 	}
 }
 
@@ -41,7 +45,7 @@ func TestWorkBuddyArrayConfigIsAdditiveAndSurgicallyRestored(t *testing.T) {
 	a := testApp(t, nil)
 	path := a.workbuddyConfigPath()
 	personal := object{"id": "personal", "url": "https://personal.example/v1", "apiKey": object{"$wbEncrypted": 1, "envelope": "personal"}, "custom": 9007199254740993}
-	if err := writeJSON(path, []any{personal}); err != nil {
+	if err := configfile.WriteJSON(path, []any{personal}); err != nil {
 		t.Fatal(err)
 	}
 	entry := workbuddyTestEntry("gpt-6.2-sol", a.workbuddyGatewayURL(), "gateway-key")
@@ -77,12 +81,12 @@ func TestWorkBuddyObjectConfigPreservesPolicyAndEncryptedManagedKey(t *testing.T
 	doc := object{
 		"models": []any{
 			object{"id": "personal", "url": "https://personal.example"},
-			object{"id": "gpt-6.2-sol", "url": gateway, "apiKey": encrypted, workbuddyOwnerField: workbuddyOwnerValue},
+			object{"id": "gpt-6.2-sol", "url": gateway, "apiKey": encrypted, wbmodel.OwnerField: wbmodel.OwnerValue},
 		},
 		"availableModels":  []any{"official-one", "personal"},
 		"enterprisePolicy": object{"remoteModelsDisabled": false, "revision": 9007199254740993},
 	}
-	if err := writeJSON(path, doc); err != nil {
+	if err := configfile.WriteJSON(path, doc); err != nil {
 		t.Fatal(err)
 	}
 	beforeAvailable := jsonBytes(doc["availableModels"])
@@ -115,22 +119,22 @@ func TestWorkBuddyV1RawIDsMigrateToStableFriendlyRoutes(t *testing.T) {
 	path, gateway := a.workbuddyConfigPath(), a.workbuddyGatewayURL()
 	encrypted := object{"$wbEncrypted": 1, "envelope": "opaque-managed-key"}
 	legacy := workbuddyTestEntry("gpt-6.2-sol", gateway, "old-plaintext")
-	delete(legacy, workbuddyUpstreamField)
+	delete(legacy, wbmodel.UpstreamField)
 	legacy["name"], legacy["apiKey"] = "GPT-6.2 Sol · Kobashi", encrypted
 	doc := object{
 		"models":          []any{object{"id": "personal", "url": "https://personal.example"}, legacy},
 		"availableModels": []any{"official", "gpt-6.2-sol"},
 		"keep":            "value",
 	}
-	if err := writeJSON(path, doc); err != nil {
+	if err := configfile.WriteJSON(path, doc); err != nil {
 		t.Fatal(err)
 	}
 	v1 := workbuddyConfigJournal{Version: 1, Path: path, Gateway: gateway, Entries: map[string]string{"gpt-6.2-sol": workbuddyEntryDigest(legacy)}}
-	if err := writeJSON(a.workbuddyJournalPath(), v1); err != nil {
+	if err := configfile.WriteJSON(a.workbuddyJournalPath(), v1); err != nil {
 		t.Fatal(err)
 	}
-	models := workbuddyModels([]object{workbuddyTestModel()})
-	entries, err := workbuddyConfigEntries(models, gateway, "new-plaintext")
+	models := wbmodel.Models([]object{workbuddyTestModel()})
+	entries, err := wbmodel.ConfigEntries(models, gateway, "new-plaintext")
 	if err != nil || len(entries) != 1 {
 		t.Fatal(entries, err)
 	}
@@ -143,8 +147,8 @@ func TestWorkBuddyV1RawIDsMigrateToStableFriendlyRoutes(t *testing.T) {
 		t.Fatalf("personal model/order changed: %#v", rows)
 	}
 	managed := obj(rows[1])
-	client := "GPT-6.2 Sol · Kobashi"
-	if workbuddyModelID(managed) != client || managed["name"] != client || managed[workbuddyUpstreamField] != "gpt-6.2-sol" ||
+	client := "GPT-6.2 Sol · Bifröst"
+	if workbuddyModelID(managed) != client || managed["name"] != client || managed[wbmodel.UpstreamField] != "gpt-6.2-sol" ||
 		nested(managed, "relatedModels", "lite") != client || !bytes.Equal(jsonBytes(managed["apiKey"]), jsonBytes(encrypted)) {
 		t.Fatalf("legacy model did not migrate safely: %#v", managed)
 	}
@@ -164,7 +168,7 @@ func TestWorkBuddyV1RawIDsMigrateToStableFriendlyRoutes(t *testing.T) {
 	if err != nil || len(routes) != 1 || routes[0].ClientID != client {
 		t.Fatalf("persisted client route was not reused: %#v, %v", routes, err)
 	}
-	refresh, _ := workbuddyConfigEntries(routes, gateway, "new-plaintext")
+	refresh, _ := wbmodel.ConfigEntries(routes, gateway, "new-plaintext")
 	if err := a.updateWorkBuddyConfig(context.Background(), refresh); err != nil {
 		t.Fatalf("v3 refresh was not idempotent: %v", err)
 	}
@@ -181,17 +185,17 @@ func TestWorkBuddyBothEditionsReceiveOneStableNativeResponsesOverlay(t *testing.
 	a := testApp(t, nil)
 	international := filepath.Join(a.options.Home, ".workbuddy-ai", "models.json")
 	domestic := filepath.Join(a.options.Home, ".workbuddy", "models.json")
-	if err := writeJSON(international, []any{object{"id": "international-personal", "url": "https://international.example"}}); err != nil {
+	if err := configfile.WriteJSON(international, []any{object{"id": "international-personal", "url": "https://international.example"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeJSON(domestic, object{
+	if err := configfile.WriteJSON(domestic, object{
 		"models":          []any{object{"id": "domestic-personal", "url": "https://domestic.example"}},
 		"availableModels": []any{"official-domestic", "domestic-personal"},
 		"domesticPolicy":  object{"keep": true},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	entries, err := workbuddyConfigEntries(workbuddyModels([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "shared-local-key")
+	entries, err := wbmodel.ConfigEntries(wbmodel.Models([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "shared-local-key")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +211,7 @@ func TestWorkBuddyBothEditionsReceiveOneStableNativeResponsesOverlay(t *testing.
 	}
 	intlManaged, cnManaged := obj(intlModels[1]), obj(cnModels[1])
 	if workbuddyModelID(intlManaged) != workbuddyModelID(cnManaged) || intlManaged["api"] != "openai-responses" || cnManaged["api"] != "openai-responses" ||
-		intlManaged[workbuddyUpstreamField] != "gpt-6.2-sol" || cnManaged[workbuddyUpstreamField] != "gpt-6.2-sol" {
+		intlManaged[wbmodel.UpstreamField] != "gpt-6.2-sol" || cnManaged[wbmodel.UpstreamField] != "gpt-6.2-sol" {
 		t.Fatalf("editions did not receive the same native Responses route: international=%#v domestic=%#v", intlManaged, cnManaged)
 	}
 	if !reflect.DeepEqual(stringsOf(cnDoc["availableModels"]), []string{"official-domestic", "domestic-personal", workbuddyModelID(cnManaged)}) || nested(cnDoc, "domesticPolicy", "keep") != true {
@@ -232,14 +236,14 @@ func TestWorkBuddyCollisionInOneEditionUsesSameAliasInBoth(t *testing.T) {
 	a := testApp(t, nil)
 	international := filepath.Join(a.options.Home, ".workbuddy-ai", "models.json")
 	domestic := filepath.Join(a.options.Home, ".workbuddy", "models.json")
-	client := "GPT-6.2 Sol · Kobashi"
-	if err := writeJSON(international, []any{}); err != nil {
+	client := "GPT-6.2 Sol · Bifröst"
+	if err := configfile.WriteJSON(international, []any{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeJSON(domestic, []any{object{"id": client, "url": "https://domestic-user.example"}}); err != nil {
+	if err := configfile.WriteJSON(domestic, []any{object{"id": client, "url": "https://domestic-user.example"}}); err != nil {
 		t.Fatal(err)
 	}
-	entries, _ := workbuddyConfigEntries(workbuddyModels([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "key")
+	entries, _ := wbmodel.ConfigEntries(wbmodel.Models([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "key")
 	if err := a.updateWorkBuddyConfig(context.Background(), entries); err != nil {
 		t.Fatal(err)
 	}
@@ -254,15 +258,15 @@ func TestWorkBuddyNewEditionCannotRenamePersistedAliasOnCollision(t *testing.T) 
 	a := testApp(t, nil)
 	international := filepath.Join(a.options.Home, ".workbuddy-ai", "models.json")
 	domestic := filepath.Join(a.options.Home, ".workbuddy", "models.json")
-	if err := writeJSON(international, []any{}); err != nil {
+	if err := configfile.WriteJSON(international, []any{}); err != nil {
 		t.Fatal(err)
 	}
-	entries, _ := workbuddyConfigEntries(workbuddyModels([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "key")
+	entries, _ := wbmodel.ConfigEntries(wbmodel.Models([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "key")
 	if err := a.updateWorkBuddyConfig(context.Background(), entries); err != nil {
 		t.Fatal(err)
 	}
 	client := workbuddyModelID(entries[0])
-	if err := writeJSON(domestic, []any{object{"id": client, "url": "https://domestic-user.example"}}); err != nil {
+	if err := configfile.WriteJSON(domestic, []any{object{"id": client, "url": "https://domestic-user.example"}}); err != nil {
 		t.Fatal(err)
 	}
 	intlBefore, _ := os.ReadFile(international)
@@ -272,7 +276,7 @@ func TestWorkBuddyNewEditionCannotRenamePersistedAliasOnCollision(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	refresh, _ := workbuddyConfigEntries(routes, a.workbuddyGatewayURL(), "key")
+	refresh, _ := wbmodel.ConfigEntries(routes, a.workbuddyGatewayURL(), "key")
 	if err := a.updateWorkBuddyConfig(context.Background(), refresh); err == nil {
 		t.Fatal("new-edition collision silently renamed a persisted WorkBuddy alias")
 	}
@@ -289,17 +293,17 @@ func TestWorkBuddyV2JournalMigratesWhileAddingDomesticProfile(t *testing.T) {
 	international := filepath.Join(a.options.Home, ".workbuddy-ai", "models.json")
 	domestic := filepath.Join(a.options.Home, ".workbuddy", "models.json")
 	entry := workbuddyTestEntry("gpt-6.2-sol", a.workbuddyGatewayURL(), "key")
-	if err := writeJSON(international, []any{entry}); err != nil {
+	if err := configfile.WriteJSON(international, []any{entry}); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeJSON(domestic, []any{}); err != nil {
+	if err := configfile.WriteJSON(domestic, []any{}); err != nil {
 		t.Fatal(err)
 	}
 	v2 := workbuddyConfigJournal{
-		Version: 2, Path: international, Gateway: a.workbuddyGatewayURL(), KeyHash: digest("key"),
+		Version: 2, Path: international, Gateway: a.workbuddyGatewayURL(), KeyHash: catalog.Digest("key"),
 		Entries: map[string]string{"gpt-6.2-sol": workbuddyEntryDigest(entry)}, Routes: map[string]string{"gpt-6.2-sol": "gpt-6.2-sol"},
 	}
-	if err := writeJSON(a.workbuddyJournalPath(), v2); err != nil {
+	if err := configfile.WriteJSON(a.workbuddyJournalPath(), v2); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.updateWorkBuddyConfig(context.Background(), []object{entry}); err != nil {
@@ -327,7 +331,7 @@ func TestWorkBuddyV3JournalRejectsDuplicateTargetPaths(t *testing.T) {
 			workbuddyDomestic:      {Path: duplicate, Entries: map[string]string{"managed": "digest"}},
 		},
 	}
-	if err := writeJSON(a.workbuddyJournalPath(), journal); err != nil {
+	if err := configfile.WriteJSON(a.workbuddyJournalPath(), journal); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := readWorkBuddyJournal(a.workbuddyJournalPath()); err == nil {
@@ -338,11 +342,11 @@ func TestWorkBuddyV3JournalRejectsDuplicateTargetPaths(t *testing.T) {
 func TestWorkBuddyFriendlyIDCollisionUsesStableShortHash(t *testing.T) {
 	a := testApp(t, nil)
 	path := a.workbuddyConfigPath()
-	client := "GPT-6.2 Sol · Kobashi"
-	if err := writeJSON(path, []any{object{"id": client, "url": "https://user.example"}}); err != nil {
+	client := "GPT-6.2 Sol · Bifröst"
+	if err := configfile.WriteJSON(path, []any{object{"id": client, "url": "https://user.example"}}); err != nil {
 		t.Fatal(err)
 	}
-	entries, _ := workbuddyConfigEntries(workbuddyModels([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "key")
+	entries, _ := wbmodel.ConfigEntries(wbmodel.Models([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "key")
 	if err := a.updateWorkBuddyConfig(context.Background(), entries); err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +355,7 @@ func TestWorkBuddyFriendlyIDCollisionUsesStableShortHash(t *testing.T) {
 		t.Fatalf("user collision row changed: %#v", rows)
 	}
 	managed := obj(rows[1])
-	if id := workbuddyModelID(managed); id == client || !strings.HasPrefix(id, client+" (") || managed["name"] != id || managed[workbuddyUpstreamField] != "gpt-6.2-sol" {
+	if id := workbuddyModelID(managed); id == client || !strings.HasPrefix(id, client+" (") || managed["name"] != id || managed[wbmodel.UpstreamField] != "gpt-6.2-sol" {
 		t.Fatalf("managed collision was not deterministically disambiguated: %#v", managed)
 	}
 	journal, err := readWorkBuddyJournal(a.workbuddyJournalPath())
@@ -363,15 +367,15 @@ func TestWorkBuddyFriendlyIDCollisionUsesStableShortHash(t *testing.T) {
 func TestWorkBuddyFriendlyAliasCanCoexistWithUserRawID(t *testing.T) {
 	a := testApp(t, nil)
 	path := a.workbuddyConfigPath()
-	if err := writeJSON(path, []any{object{"id": "gpt-6.2-sol", "url": "https://user.example"}}); err != nil {
+	if err := configfile.WriteJSON(path, []any{object{"id": "gpt-6.2-sol", "url": "https://user.example"}}); err != nil {
 		t.Fatal(err)
 	}
-	entries, _ := workbuddyConfigEntries(workbuddyModels([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "key")
+	entries, _ := wbmodel.ConfigEntries(wbmodel.Models([]object{workbuddyTestModel()}), a.workbuddyGatewayURL(), "key")
 	if err := a.updateWorkBuddyConfig(context.Background(), entries); err != nil {
 		t.Fatal(err)
 	}
 	rows := arr(readWorkBuddyTestValue(t, path))
-	if len(rows) != 2 || workbuddyModelID(rows[0]) != "gpt-6.2-sol" || workbuddyModelID(rows[1]) != "GPT-6.2 Sol · Kobashi" {
+	if len(rows) != 2 || workbuddyModelID(rows[0]) != "gpt-6.2-sol" || workbuddyModelID(rows[1]) != "GPT-6.2 Sol · Bifröst" {
 		t.Fatalf("user raw model and Kobashi alias did not coexist: %#v", rows)
 	}
 }
@@ -387,7 +391,7 @@ func TestWorkBuddyMissingOrEmptyAllowListIsNeverCreatedOrExpanded(t *testing.T) 
 		t.Run(test.name, func(t *testing.T) {
 			a := testApp(t, nil)
 			path := a.workbuddyConfigPath()
-			if err := writeJSON(path, test.doc); err != nil {
+			if err := configfile.WriteJSON(path, test.doc); err != nil {
 				t.Fatal(err)
 			}
 			_, existed := test.doc["availableModels"]
@@ -416,7 +420,7 @@ func TestWorkBuddyOwnershipJournalPreservesExternallyEditedOrRemovedEntries(t *t
 		t.Run(test.name, func(t *testing.T) {
 			a := testApp(t, nil)
 			path := a.workbuddyConfigPath()
-			if err := writeJSON(path, []any{}); err != nil {
+			if err := configfile.WriteJSON(path, []any{}); err != nil {
 				t.Fatal(err)
 			}
 			entry := workbuddyTestEntry("gpt-6.2-sol", a.workbuddyGatewayURL(), "key")
@@ -426,7 +430,7 @@ func TestWorkBuddyOwnershipJournalPreservesExternallyEditedOrRemovedEntries(t *t
 			}
 			models := arr(readWorkBuddyTestValue(t, path))
 			models = test.edit(models)
-			if err := writeJSON(path, models); err != nil {
+			if err := configfile.WriteJSON(path, models); err != nil {
 				t.Fatal(err)
 			}
 			before, _ := os.ReadFile(path)
@@ -480,7 +484,7 @@ func TestWorkBuddyConfigFailuresPreserveOriginalBytes(t *testing.T) {
 func TestWorkBuddyCompatibleSidecarLockWaitsAndRecoversStaleDirectory(t *testing.T) {
 	a := testApp(t, nil)
 	path := a.workbuddyConfigPath()
-	if err := writeJSON(path, []any{}); err != nil {
+	if err := configfile.WriteJSON(path, []any{}); err != nil {
 		t.Fatal(err)
 	}
 	lock := workbuddyLockPath(path)
@@ -514,7 +518,7 @@ func TestWorkBuddyConfigAndOwnershipJournalPublishAsOneLogicalCommit(t *testing.
 	}
 	a := testApp(t, nil)
 	path := a.workbuddyConfigPath()
-	if err := writeJSON(path, []any{object{"id": "personal", "url": "https://personal.example"}}); err != nil {
+	if err := configfile.WriteJSON(path, []any{object{"id": "personal", "url": "https://personal.example"}}); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := os.ReadFile(path)
@@ -548,7 +552,7 @@ func TestWorkBuddySecondEditionPublicationFailureRollsBackFirstExactly(t *testin
 	cnBefore := []byte("{\"models\":[{\"id\":\"domestic-personal\"}]}\n")
 	journalBefore := []byte("{\"version\":2}\n")
 	for path, data := range map[string][]byte{international: intlBefore, domestic: cnBefore, journal: journalBefore} {
-		if err := writeAtomic(path, data); err != nil {
+		if err := configfile.WriteAtomic(path, data); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -561,7 +565,7 @@ func TestWorkBuddySecondEditionPublicationFailureRollsBackFirstExactly(t *testin
 		if path == domestic {
 			return injected
 		}
-		return writeAtomic(path, data)
+		return configfile.WriteAtomic(path, data)
 	})
 	if !errors.Is(err, injected) {
 		t.Fatalf("second-edition failure was not returned: %v", err)
@@ -618,7 +622,7 @@ func TestWorkBuddyRejectsRedirectedEditionDirectoryBeforeWritingEitherTarget(t *
 	international := filepath.Join(a.options.Home, ".workbuddy-ai", "models.json")
 	outside := t.TempDir()
 	redirect := filepath.Join(a.options.Home, ".workbuddy")
-	if err := writeJSON(international, []any{object{"id": "personal", "url": "https://personal.example"}}); err != nil {
+	if err := configfile.WriteJSON(international, []any{object{"id": "personal", "url": "https://personal.example"}}); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := os.ReadFile(international)
@@ -664,7 +668,7 @@ func TestWorkBuddyAllowsTrustedAncestorAliasWithoutAllowingProfileRedirect(t *te
 	}
 	t.Cleanup(func() { _ = os.Remove(alias) })
 	path := filepath.Join(alias, ".workbuddy-ai", "models.json")
-	if err := writeJSON(path, []any{}); err != nil {
+	if err := configfile.WriteJSON(path, []any{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := validateWorkBuddyTargetPath(path); err != nil {
@@ -674,7 +678,7 @@ func TestWorkBuddyAllowsTrustedAncestorAliasWithoutAllowingProfileRedirect(t *te
 
 func TestLegacySessionDoesNotOptIntoWorkBuddyAndToggleFailureRollsBack(t *testing.T) {
 	a := testApp(t, nil)
-	if err := writeJSON(a.path("session.json"), object{"github_token": "account", "codexEnabled": true, "claudeEnabled": true, "grokEnabled": true}); err != nil {
+	if err := configfile.WriteJSON(a.path("session.json"), object{"github_token": "account", "codexEnabled": true, "claudeEnabled": true, "grokEnabled": true}); err != nil {
 		t.Fatal(err)
 	}
 	saved, err := a.readStartupSession()

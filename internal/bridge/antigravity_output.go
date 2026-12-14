@@ -6,6 +6,10 @@ import (
 	"io"
 	"sort"
 	"strings"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
+	toolwire "github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/tools"
+	agymodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/antigravity"
 )
 
 func antigravityUsage(usage object) object {
@@ -26,8 +30,8 @@ func antigravityFinish(reason string) string {
 		return "OTHER"
 	}
 }
-func antigravityToolPart(id, name, args, signature string, names antigravityToolNames) (object, error) {
-	name = names.original(name)
+func antigravityToolPart(id, name, args, signature string, names toolwire.Names) (object, error) {
+	name = names.Original(name)
 	if name == "" {
 		return nil, errors.New("Upstream tool call has no name")
 	}
@@ -62,7 +66,7 @@ func antigravityEnvelope(model, id string, parts []any, finish string, usage obj
 	}
 	return out
 }
-func antigravityChatResponse(body object, route antigravityModel, names antigravityToolNames) (object, error) {
+func antigravityChatResponse(body object, route agymodel.Model, names toolwire.Names) (object, error) {
 	choices := arr(body["choices"])
 	if len(choices) == 0 || obj(nested(choices[0], "message")) == nil {
 		return nil, errors.New("Copilot returned no assistant message")
@@ -96,7 +100,7 @@ func antigravityChatResponse(body object, route antigravityModel, names antigrav
 	return antigravityEnvelope(route.ID, str(body["id"]), parts, str(choice["finish_reason"]), obj(body["usage"])), nil
 }
 
-func antigravityChatStream(input io.Reader, output io.Writer, route antigravityModel, names antigravityToolNames) error {
+func antigravityChatStream(input io.Reader, output io.Writer, route agymodel.Model, names toolwire.Names) error {
 	type call struct {
 		id, name, signature string
 		arguments           strings.Builder
@@ -113,10 +117,10 @@ func antigravityChatStream(input io.Reader, output io.Writer, route antigravityM
 		}
 		return err
 	}
-	err := readSSE(input, func(event sseEvent) error {
-		value, _ := event.data()
+	err := sse.Read(input, func(event sse.Event) error {
+		value, _ := event.Data()
 		if value == nil {
-			for _, line := range event.lines {
+			for _, line := range event.Lines {
 				if data, ok := strings.CutPrefix(line, "data:"); ok && strings.TrimSpace(data) != "" && strings.TrimSpace(data) != "[DONE]" {
 					return errors.New("Invalid Copilot SSE JSON")
 				}

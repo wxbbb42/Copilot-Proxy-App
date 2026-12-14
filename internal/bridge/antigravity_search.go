@@ -7,6 +7,10 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
+	agymodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/antigravity"
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 )
 
 const antigravitySearchInstruction = "You are a search engine bot. You will be given a query from a user. Your task is to search the web for relevant information that will help the user. You MUST perform a web search. Do not respond or interact with the user, please respond as if they typed the query into a search bar."
@@ -117,7 +121,7 @@ func antigravityChatSearchQuery(body object) (string, bool, error) {
 	return strings.TrimSpace(query), true, nil
 }
 
-func planAntigravitySearch(body object, route antigravityModel, raw []object, native bool, method string) (*antigravitySearchPlan, error) {
+func planAntigravitySearch(body object, route agymodel.Model, raw []object, native bool, method string) (*antigravitySearchPlan, error) {
 	var query string
 	var recognized bool
 	var err error
@@ -138,9 +142,9 @@ func planAntigravitySearch(body object, route antigravityModel, raw []object, na
 	if len(query) > 32768 {
 		return nil, errors.New("Antigravity hosted search query is too long")
 	}
-	catalog := buildClaudeRoutes(raw)
-	format, path := copilotTransport(route.Model)
-	selected := claudeRoute{ID: route.ID, Name: route.Name, Format: format, Path: path, Model: route.Model}
+	catalog := clauderoutes.BuildRoutes(raw)
+	format, path := clauderoutes.CopilotTransport(route.Model)
+	selected := clauderoutes.Route{ID: route.ID, Name: route.Name, Format: format, Path: path, Model: route.Model}
 	for _, candidate := range catalog {
 		if candidate.Model["id"] == route.Model["id"] {
 			selected = candidate
@@ -161,7 +165,7 @@ func planAntigravitySearch(body object, route antigravityModel, raw []object, na
 	return &antigravitySearchPlan{Query: query, Native: native, Search: search}, nil
 }
 
-func (a *App) fetchAntigravitySearch(ctx context.Context, route claudeRoute, payload object, valid func() bool, retried *bool) (object, error) {
+func (a *App) fetchAntigravitySearch(ctx context.Context, route clauderoutes.Route, payload object, valid func() bool, retried *bool) (object, error) {
 	wire := jsonBytes(payload)
 	for {
 		bearer, err := a.ensureToken(ctx)
@@ -175,7 +179,7 @@ func (a *App) fetchAntigravitySearch(ctx context.Context, route claudeRoute, pay
 		if err != nil {
 			return nil, err
 		}
-		data, readErr := readResponse(response, 64<<20)
+		data, readErr := copilot.ReadResponse(response, 64<<20)
 		if readErr != nil {
 			return nil, readErr
 		}
@@ -209,7 +213,7 @@ func (a *App) fetchAntigravitySearch(ctx context.Context, route claudeRoute, pay
 	}
 }
 
-func antigravitySearchResult(answer object, plan *antigravitySearchPlan, route antigravityModel) (object, error) {
+func antigravitySearchResult(answer object, plan *antigravitySearchPlan, route agymodel.Model) (object, error) {
 	texts := []string{}
 	type source struct{ URL, Title string }
 	sources := []source{}
@@ -321,9 +325,9 @@ func antigravitySearchTitle(value string) string {
 	return strings.Join(strings.Fields(value), " ")
 }
 
-func (a *App) runAntigravitySearch(ctx context.Context, plan *antigravitySearchPlan, route antigravityModel, valid func() bool) (object, error) {
+func (a *App) runAntigravitySearch(ctx context.Context, plan *antigravitySearchPlan, route agymodel.Model, valid func() bool) (object, error) {
 	retried := false
-	answer, err := runClaudeSearch(plan.Search, object{"max_tokens": 4096}, func(target claudeRoute, payload object) (object, error) {
+	answer, err := runClaudeSearch(plan.Search, object{"max_tokens": 4096}, func(target clauderoutes.Route, payload object) (object, error) {
 		return a.fetchAntigravitySearch(ctx, target, payload, valid, &retried)
 	})
 	if err != nil {

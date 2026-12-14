@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
 func TestCodexLoginRecovery(t *testing.T) {
@@ -39,7 +41,7 @@ func TestCodexLoginRecovery(t *testing.T) {
 			path := filepath.Join(a.options.CodexHome, "auth.json")
 			for file, data := range map[string][]byte{path: tc.live, path + ".bak": tc.backup} {
 				if data != nil {
-					if err := writeAtomic(file, data); err != nil {
+					if err := configfile.WriteAtomic(file, data); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -48,12 +50,12 @@ func TestCodexLoginRecovery(t *testing.T) {
 				if err := a.migrateCodexAuth(); (err != nil) != tc.wantError {
 					t.Fatal("unexpected recovery result", err)
 				}
-				data, err := readOptional(path)
+				data, err := configfile.ReadOptional(path)
 				if err != nil || string(data) != string(tc.want) {
 					t.Fatal("login was not safely preserved or recovered", err)
 				}
 			}
-			backup, err := readOptional(path + ".bak")
+			backup, err := configfile.ReadOptional(path + ".bak")
 			wantBackup := tc.backup
 			if tc.backupConsumed {
 				wantBackup = nil
@@ -94,7 +96,7 @@ func TestCodexEnvironmentRecoveryPreservesUserValues(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.journal {
-				if err := writeJSON(a.path("environment.json"), map[string]environmentRecord{
+				if err := configfile.WriteJSON(a.path("environment.json"), map[string]environmentRecord{
 					"OPENAI_API_KEY":  {Previous: tc.previous, Injected: "PROXY_MANAGED"},
 					"OPENAI_BASE_URL": {Previous: &originalBase, Injected: originalBase},
 				}); err != nil {
@@ -135,13 +137,13 @@ func TestCodexTogglePreservesLoginAndProviderOnlyAuthentication(t *testing.T) {
 			auth := syntheticChatGPTAuth()
 			path := filepath.Join(a.options.CodexHome, "auth.json")
 			if loggedIn {
-				if err := writeAtomic(path, auth); err != nil {
+				if err := configfile.WriteAtomic(path, auth); err != nil {
 					t.Fatal(err)
 				}
 			}
 			base := "model_provider = \"openai\"\nforced_login_method = \"chatgpt\"\nnotify = [\"keep\"]\n\n[plugins.user]\nenabled = true\n"
 			config := filepath.Join(a.options.CodexHome, "config.toml")
-			if err := writeAtomic(config, []byte(base)); err != nil {
+			if err := configfile.WriteAtomic(config, []byte(base)); err != nil {
 				t.Fatal(err)
 			}
 			for _, key := range []string{"OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY", "NO_PROXY"} {
@@ -162,7 +164,7 @@ func TestCodexTogglePreservesLoginAndProviderOnlyAuthentication(t *testing.T) {
 				if err := a.restoreCodex(); err != nil {
 					t.Fatal(err)
 				}
-				current, err := readOptional(path)
+				current, err := configfile.ReadOptional(path)
 				if err != nil || (loggedIn && string(current) != string(auth)) || (!loggedIn && current != nil) {
 					t.Fatal("toggle changed account login", err)
 				}

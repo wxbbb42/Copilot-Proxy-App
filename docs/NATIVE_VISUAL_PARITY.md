@@ -1,10 +1,27 @@
 # Native visual parity
 
-The v2.4.3 `assets/ui.html` is the visual specification. Native beta.1 preserved
+See [AGENTS.md](../AGENTS.md) for validation rules. Bifröst uses the shared
+[Cocoa manifest](../macos/manifest.json). The reference renderer substitutes the
+current display name in memory. The native renderer captures the dashboard
+within its full window, excluding the 28-point titlebar. Lifecycle checks cover
+the full window.
+
+## Bifröst artwork and motion
+
+The [vector mark](../assets/bifrost.svg) combines three converging paths and a four-point star. The selected [Corona icon](../assets/bifrost.png) uses a warm white star, amber light and a dark ground. The 824px tile already includes the 24px optical correction. The Dock packager adds 100px of transparent padding per side without adding a second tile. Windows samples the same master with premultiplied alpha. The dark interface pairs a warm black canvas (#100E0D) with honey gold (#F5BA6D). The light theme uses ivory (#FAF6EF) with burnt amber (#995312). Status errors stay red.
+[scripts/brand.py](../scripts/brand.py) rasterizes it and traces the light field on the sign-in screen using NumPy, Pillow, CairoSVG and libcairo. These are development dependencies only. The Dock and Windows icon renderer sample the same PNG. The macOS menu bar uses a monochrome template.
+
+[Prism.swift](../macos/Sources/Prism.swift) and [prism_windows.go](../internal/desktop/prism_windows.go) draw moving highlights over cached artwork. A visible window uses the existing 20 Hz animation clock. Reduced motion shows still artwork. High contrast suppresses decorative light fields. The connected header keeps a solid background and wordmark. A 1.2-second shimmer moves up the 28-point logo every 3.6 seconds. Pausing every provider stops the shimmer. The theme button retains its 32-point hit target, with a circular fill on hover.
+
+Run `node macos/tests/visual-check.cjs output/prism` for 20 screen pairs plus two native Settings captures. Add `--motion` with a separate output directory for 72 frames each of sign-in and connected views at fixed 50 ms intervals. The isolated renderer uses synthetic data. The historical reference intentionally differs in color, artwork and sign-in spacing.
+
+## Historical baseline
+
+The v2.4.3 `assets/ui.html` records the earlier visual specification. Native beta.1 preserved
 the screens and actions but approximated several dimensions, colors and effects;
 it did not establish visual equivalence. Beta.2 corrects those differences.
 
-For the unreleased 3.1.2 compact composition, the native screen uses a 400×456
+For the compact composition introduced in 3.1.2, the native screen uses a 400×456
 viewport. The retained HTML remains the historical style baseline;
 `visual-reference.swift` composes Antigravity and WorkBuddy, then applies the
 reviewed compact geometry: a fixed 336×93 account card, one continuous five-row
@@ -20,7 +37,7 @@ The 2026-12-09 WorkBuddy follow-up pins LobeHub 2.13.0's full-canvas green
 launcher's one-pixel ring (`1,1,30,30`), and pins the upstream monochrome
 `dark/workbuddy.png` separately as bundled `assets/workbuddy-menu.png` for
 template menus. This keeps the
-shared hover border and blue glow visible instead of painting over them. The
+shared hover border and amber glow visible instead of painting over them. The
 reference renderer and both native renderers use the same split instead of
 deriving a menu mask from the color icon. On the updated 20-pair run, connected
 dark/light MAE was **0.519 / 0.676** of 255 and the dedicated WorkBuddy-hover
@@ -86,7 +103,7 @@ and lifecycle harnesses also passed separately from the screenshot comparison.
 | Header | 28×28 original vector mark, 20 px bold gradient title and theme button at y=19; no main-window subtitle |
 | Account card | y=60; fixed 336×93 with independent badge and disconnect border colors |
 | Platform list | One continuous panel at y=165; five 52-point rows, weak theme-aware dividers and no scrollbar |
-| Launcher | Original 32×32 tile, independent launch action, blue hover glow and theme-specific border |
+| Launcher | Original 32×32 tile, independent launch action, amber hover glow and theme-specific border |
 | Switch | Original 44×24 target; 18 px knob, 0.3 s motion/color transition and active glow |
 | Status | Active/Paused plus launcher Opening/Open failed/Restart required in the affected row; active glow and pulse |
 | Quota | Bold used value, normal total, gradient fill and original tiny-value rule |

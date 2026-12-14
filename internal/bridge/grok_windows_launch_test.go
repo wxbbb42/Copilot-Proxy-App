@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
 func TestGrokBuildPrivateConfigUsesCurrentCursorContractWithoutStoredSecret(t *testing.T) {
@@ -66,7 +68,7 @@ func TestGrokBuildPrivateConfigOwnershipFailsClosed(t *testing.T) {
 			t.Fatal("unsafe private config", err, string(data))
 		}
 		foreign := []byte("[models]\ndefault = \"personal\"\n")
-		if err = writeAtomic(path, foreign); err != nil {
+		if err = configfile.WriteAtomic(path, foreign); err != nil {
 			t.Fatal(err)
 		}
 		if _, err = ensureGrokBuildPrivateConfig(root, source); err == nil || err.Error() != "profile_conflict" {

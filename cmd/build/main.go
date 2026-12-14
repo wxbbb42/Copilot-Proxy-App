@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xjin6/kobashi/internal/winicon"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/winicon"
 )
 
 func main() {
@@ -198,18 +198,18 @@ func build(target, destination, architecture string) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{"go.mod", "package.json"} {
-		if err = copyFile(filepath.Join(source, name), filepath.Join(workspace, name)); err != nil {
+	for _, name := range buildInputs(source) {
+		from, to := filepath.Join(source, name), filepath.Join(workspace, name)
+		info, err := os.Stat(from)
+		if err != nil {
 			return err
 		}
-	}
-	if _, statErr := os.Stat(filepath.Join(source, "go.sum")); statErr == nil {
-		if err = copyFile(filepath.Join(source, "go.sum"), filepath.Join(workspace, "go.sum")); err != nil {
-			return err
+		if info.IsDir() {
+			err = copyTree(from, to)
+		} else {
+			err = copyFile(from, to)
 		}
-	}
-	for _, name := range []string{"cmd", "internal", "macos", "assets"} {
-		if err = copyTree(filepath.Join(source, name), filepath.Join(workspace, name)); err != nil {
+		if err != nil {
 			return err
 		}
 	}
@@ -281,7 +281,7 @@ func build(target, destination, architecture string) error {
 	for _, plan := range plans {
 		fmt.Println("Built:", filepath.Join(destination, plan.Filename))
 		if size := sizes[plan.Filename]; size > 0 {
-			fmt.Printf("Unpacked Kobashi.app: %d bytes (%s)\n", size, plan.Architecture)
+			fmt.Printf("Unpacked Bifröst.app: %d bytes (%s)\n", size, plan.Architecture)
 		}
 	}
 	return nil
@@ -296,12 +296,12 @@ func buildPackage(workspace, output string, env []string, version, buildDate str
 		if readErr != nil {
 			return 0, readErr
 		}
-		if err = writeWindowsResources(filepath.Join(workspace, "cmd", "kobashi", "resources_windows_amd64.syso"), icon, version); err != nil {
+		if err = writeWindowsResources(filepath.Join(workspace, "cmd", "bifrost", "resources_windows_amd64.syso"), icon, version); err != nil {
 			return 0, err
 		}
 		winEnv := envWith(env, "GOOS", "windows")
 		winEnv = envWith(winEnv, "GOARCH", "amd64")
-		if err = run(workspace, winEnv, "go", "build", "-trimpath", "-ldflags", nativeLinkerFlags(version, buildDate, true), "-o", filepath.Join(output, name), "./cmd/kobashi"); err != nil {
+		if err = run(workspace, winEnv, "go", "build", "-trimpath", "-ldflags", nativeLinkerFlags(version, buildDate, true), "-o", filepath.Join(output, name), "./cmd/bifrost"); err != nil {
 			return 0, err
 		}
 		if err = verifyWindows(filepath.Join(output, name), version); err != nil {
@@ -316,7 +316,7 @@ func buildPackage(workspace, output string, env []string, version, buildDate str
 		if err = buildMac(workspace, output, env, version, buildDate, plan.Architectures); err != nil {
 			return 0, err
 		}
-		app := filepath.Join(output, "Kobashi.app")
+		app := filepath.Join(output, "Bifröst.app")
 		installedBytes, err = unpackedSize(app)
 		if err != nil {
 			return 0, err
@@ -328,7 +328,7 @@ func buildPackage(workspace, output string, env []string, version, buildDate str
 		if err = run(workspace, env, "/usr/bin/ditto", "-x", "-k", filepath.Join(output, name), verification); err != nil {
 			return 0, err
 		}
-		if err = verifyMac(workspace, env, filepath.Join(verification, "Kobashi.app"), version, plan.Architectures, true); err != nil {
+		if err = verifyMac(workspace, env, filepath.Join(verification, "Bifröst.app"), version, plan.Architectures, true); err != nil {
 			return 0, err
 		}
 	}
@@ -339,7 +339,7 @@ func buildMac(workspace, output string, env []string, version, buildDate string,
 	if err != nil {
 		return err
 	}
-	app := filepath.Join(output, "Kobashi.app", "Contents")
+	app := filepath.Join(output, "Bifröst.app", "Contents")
 	binaries := filepath.Join(app, "Resources", "bin")
 	if err := os.MkdirAll(binaries, 0700); err != nil {
 		return err
@@ -347,7 +347,11 @@ func buildMac(workspace, output string, env []string, version, buildDate string,
 	if err := os.MkdirAll(filepath.Join(app, "MacOS"), 0700); err != nil {
 		return err
 	}
-	for _, name := range []string{"github.png", "claude.png", "codex.png", "codex-menu.png", "grok.png", "antigravity.png", "workbuddy.png", "workbuddy-menu.png", "theme-sun.png", "theme-moon.png", "native-messages.json"} {
+	manifest, err := readMacManifest(workspace)
+	if err != nil {
+		return err
+	}
+	for _, name := range manifest.Resources {
 		if err := copyFile(filepath.Join(workspace, "assets", name), filepath.Join(app, "Resources", name)); err != nil {
 			return err
 		}
@@ -355,17 +359,17 @@ func buildMac(workspace, output string, env []string, version, buildDate string,
 	architecture := specs[0]
 	childEnv := envWith(env, "GOOS", "darwin")
 	childEnv = envWith(childEnv, "GOARCH", architecture.goArch)
-	if err := run(workspace, childEnv, "go", "build", "-trimpath", "-ldflags", nativeLinkerFlags(version, buildDate, false), "-o", filepath.Join(binaries, architecture.binary), "./cmd/kobashi"); err != nil {
+	if err := run(workspace, childEnv, "go", "build", "-trimpath", "-ldflags", nativeLinkerFlags(version, buildDate, false), "-o", filepath.Join(binaries, architecture.binary), "./cmd/bifrost"); err != nil {
 		return err
 	}
-	launcher := filepath.Join(app, "MacOS", "kobashi")
-	if err := run(workspace, env, "xcrun", "--toolchain", "XcodeDefault", "swiftc", "-O", "-module-cache-path", filepath.Join(workspace, "swift-module-cache"), "-framework", "Cocoa", "-target", architecture.swiftArch+"-apple-macos12", "macos/main.swift", "-o", launcher); err != nil {
+	launcher := filepath.Join(app, "MacOS", "bifrost")
+	if err := manifest.compile(workspace, env, workspace, "macos/main.swift", launcher, architecture.swiftArch+"-apple-macos12"); err != nil {
 		return err
 	}
-	if err := run(workspace, env, "xcrun", "--toolchain", "XcodeDefault", "swift", "-module-cache-path", filepath.Join(workspace, "swift-module-cache"), "macos/icon.swift", filepath.Join(workspace, "assets", "kobashi-icon.png"), filepath.Join(output, "AppIcon.iconset")); err != nil {
+	if err := run(workspace, env, "xcrun", "--toolchain", "XcodeDefault", "swift", "-module-cache-path", filepath.Join(workspace, "swift-module-cache"), "macos/icon.swift", filepath.Join(workspace, "assets", "bifrost.png"), filepath.Join(output, "AppIcon.iconset")); err != nil {
 		return err
 	}
-	if err := verifyIconSet(filepath.Join(workspace, "assets", "kobashi-icon.png"), filepath.Join(output, "AppIcon.iconset")); err != nil {
+	if err := verifyIconSet(filepath.Join(workspace, "assets", "bifrost.png"), filepath.Join(output, "AppIcon.iconset")); err != nil {
 		return err
 	}
 	if err := run(workspace, env, "iconutil", "-c", "icns", filepath.Join(output, "AppIcon.iconset"), "-o", filepath.Join(app, "Resources", "AppIcon.icns")); err != nil {
@@ -374,9 +378,9 @@ func buildMac(workspace, output string, env []string, version, buildDate string,
 	macVersion := strings.Join(strings.Split(numericVersion(version), ".")[:3], ".")
 	plist := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>CFBundleName</key><string>Kobashi</string><key>CFBundleDisplayName</key><string>Kobashi</string>
+<plist version="1.0"><dict><key>CFBundleName</key><string>Bifröst</string><key>CFBundleDisplayName</key><string>Bifröst</string>
 <key>CFBundleIdentifier</key><string>com.xjin6.kobashi</string><key>CFBundleVersion</key><string>` + macVersion + `</string>
-<key>CFBundleShortVersionString</key><string>` + macVersion + `</string><key>KobashiVersion</key><string>` + version + `</string><key>KobashiBuildDate</key><string>` + buildDate + `</string><key>KobashiArchitectures</key><string>` + strings.Join(architectures, ",") + `</string><key>CFBundleExecutable</key><string>kobashi</string>
+<key>CFBundleShortVersionString</key><string>` + macVersion + `</string><key>KobashiVersion</key><string>` + version + `</string><key>KobashiBuildDate</key><string>` + buildDate + `</string><key>KobashiArchitectures</key><string>` + strings.Join(architectures, ",") + `</string><key>CFBundleExecutable</key><string>bifrost</string>
 <key>CFBundleIconFile</key><string>AppIcon</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string><key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict></dict></plist>`

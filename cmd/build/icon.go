@@ -52,46 +52,18 @@ func readIconPNG(path string) (image.Image, error) {
 	return bitmap, nil
 }
 
-func iconPixelBounds(bitmap image.Image, artwork bool) image.Rectangle {
-	bounds := image.Rectangle{}
-	first := true
-	for y := bitmap.Bounds().Min.Y; y < bitmap.Bounds().Max.Y; y++ {
-		for x := bitmap.Bounds().Min.X; x < bitmap.Bounds().Max.X; x++ {
-			pixel := color.NRGBAModel.Convert(bitmap.At(x, y)).(color.NRGBA)
-			if pixel.A < 128 || (artwork && min(pixel.R, pixel.G, pixel.B) > 235) {
-				continue
-			}
-			point := image.Rect(x, y, x+1, y+1)
-			if first {
-				bounds = point
-				first = false
-			} else {
-				bounds = bounds.Union(point)
-			}
-		}
-	}
-	return bounds
-}
-
+// Validate the full precomposed tile including its optical center and outer padding.
 func verifyIconComposition(source, master image.Image) error {
-	if master.Bounds().Dx() != 1024 || master.Bounds().Dy() != 1024 {
-		return fmt.Errorf("Dock icon master must be 1024 by 1024")
+	if source.Bounds() != image.Rect(0, 0, 824, 824) || master.Bounds() != image.Rect(0, 0, 1024, 1024) {
+		return fmt.Errorf("expected 824px artwork in a 1024px Dock master")
 	}
-	if alpha := iconPixelBounds(master, false); alpha != image.Rect(100, 100, 924, 924) {
-		return fmt.Errorf("Dock icon padding changed: got %v, expected (100,100)-(924,924)", alpha)
-	}
-	factor := min(1.0, 660.0/float64(source.Bounds().Dx()), 660.0/float64(source.Bounds().Dy()))
-	width, height := int(math.Round(float64(source.Bounds().Dx())*factor)), int(math.Round(float64(source.Bounds().Dy())*factor))
-	x, y := (1024-width)/2-24, (1024-height)/2
-	art := iconPixelBounds(source, true)
-	if art.Empty() {
-		return fmt.Errorf("source icon contains no visible artwork")
-	}
-	expected := image.Rect(x+int(math.Round(float64(art.Min.X)*factor)), y+int(math.Round(float64(art.Min.Y)*factor)), x+int(math.Round(float64(art.Max.X)*factor)), y+int(math.Round(float64(art.Max.Y)*factor)))
-	actual := iconPixelBounds(master, true)
-	for i, pair := range [][2]int{{actual.Min.X, expected.Min.X}, {actual.Min.Y, expected.Min.Y}, {actual.Max.X, expected.Max.X}, {actual.Max.Y, expected.Max.Y}} {
-		if difference := pair[0] - pair[1]; difference < -2 || difference > 2 {
-			return fmt.Errorf("Dock artwork aspect/placement changed at edge %d: got %v, expected approximately %v", i, actual, expected)
+	for y := 0; y < 1024; y++ {
+		for x := 0; x < 1024; x++ {
+			expected := color.RGBAModel.Convert(source.At(x-100, y-100)).(color.RGBA)
+			got := color.RGBAModel.Convert(master.At(x, y)).(color.RGBA)
+			if math.Abs(float64(got.A)-float64(expected.A)) > 1 || math.Abs(float64(got.R)-float64(expected.R)) > 3 || math.Abs(float64(got.G)-float64(expected.G)) > 3 || math.Abs(float64(got.B)-float64(expected.B)) > 3 {
+				return fmt.Errorf("Dock tile or padding changed at %d,%d: got %v want %v", x, y, got, expected)
+			}
 		}
 	}
 	return nil

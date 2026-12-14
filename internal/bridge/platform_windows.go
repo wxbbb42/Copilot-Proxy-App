@@ -121,13 +121,6 @@ func registryWrite(path, key string, value *string) error {
 	}
 	return nil
 }
-func replaceFile(source, target string) error {
-	ok, _, err := kernel.NewProc("MoveFileExW").Call(uintptr(unsafe.Pointer(wide(source))), uintptr(unsafe.Pointer(wide(target))), 0x1|0x8)
-	if ok == 0 {
-		return err
-	}
-	return nil
-}
 func configureStartup(options Options, enabled bool) error {
 	var value *string
 	if enabled {

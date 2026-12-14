@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
 func TestAntigravityDesktopLauncherUsesManagedProfileBesidePersonalInstance(t *testing.T) {
@@ -121,7 +123,7 @@ func TestAntigravityManagedDesktopInteractive(t *testing.T) {
 		t.Fatal(err)
 	}
 	managedHome, managedData := filepath.Join(root, "home"), filepath.Join(root, "electron-data")
-	if err = writeJSON(filepath.Join(managedHome, ".gemini", "config", "config.json"), object{"gateway": config["gateway"], "models": config["models"]}); err != nil {
+	if err = configfile.WriteJSON(filepath.Join(managedHome, ".gemini", "config", "config.json"), object{"gateway": config["gateway"], "models": config["models"]}); err != nil {
 		t.Fatal(err)
 	}
 	l := &desktopLauncher{Platform: "windows", Home: os.Getenv("USERPROFILE"), AntigravityHome: managedHome, AntigravityData: managedData,

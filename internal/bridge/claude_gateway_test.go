@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 )
 
 func serviceTestModel(id, vendor, path string) object {
@@ -89,7 +91,7 @@ func TestClaudeNativeGatewayModelsProtocolsAndCredentials(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			alias := buildClaudeRoutes([]object{model})[0].ID
+			alias := clauderoutes.BuildRoutes([]object{model})[0].ID
 			if w := callClaude(a, "/claude-desktop/v1/models", nil, "bad-key"); w.Code != 401 || calls != 0 {
 				t.Fatal("bad key accepted")
 			}
@@ -154,7 +156,7 @@ func TestClaudeHostedSearchOnlyRetriesUnsupportedToolAndOncePerAuthentication(t 
 				return response(200, searchFixtureOutput()), nil
 			})
 			prepareServiceApp(a, models)
-			alias := claudePickerID(models[0])
+			alias := clauderoutes.ClaudePickerID(models[0])
 			body := object{"model": alias, "messages": []any{object{"role": "user", "content": "Perform a web search for the query: query"}}, "tools": []any{object{"name": "web_search", "type": "web_search_20250305", "max_uses": 1}}, "max_tokens": 1000}
 			w := callClaude(a, "/v1/messages", body, "")
 			if scenario == "permission" || scenario == "filter" {

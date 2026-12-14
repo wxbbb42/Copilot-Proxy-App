@@ -16,9 +16,9 @@ func TestAppleSiliconPackageRetiresHistoricalMacArchivesAtomically(t *testing.T)
 	previous := map[string]string{
 		"Kobashi.zip":                    "old universal",
 		"Kobashi-macOS-arm64.zip":        "old arm",
-		"Kobashi.exe":                    "windows",
+		"Bifrost.exe":                    "windows",
 		"SHA256SUMS.txt":                 "old checksums",
-		"Kobashi.app/Contents/user.txt":  "leave this alone",
+		"Bifröst.app/Contents/user.txt":  "leave this alone",
 		"Kobashi-macOS-x64.zip/user.txt": "unrelated directory",
 	}
 	fixture(t, dist, previous)
@@ -47,8 +47,8 @@ func TestAppleSiliconPackageRetiresHistoricalMacArchivesAtomically(t *testing.T)
 	}
 	for name, want := range map[string]string{
 		macZIP:                           "new mac",
-		"Kobashi.exe":                    "windows",
-		"Kobashi.app/Contents/user.txt":  "leave this alone",
+		"Bifrost.exe":                    "windows",
+		"Bifröst.app/Contents/user.txt":  "leave this alone",
 		"Kobashi-macOS-x64.zip/user.txt": "unrelated directory",
 	} {
 		data, err := os.ReadFile(filepath.Join(dist, name))
@@ -60,26 +60,26 @@ func TestAppleSiliconPackageRetiresHistoricalMacArchivesAtomically(t *testing.T)
 	if err != nil || string(data) != "new provenance" {
 		t.Fatal("provenance not replaced", err)
 	}
-	checkReleaseSums(t, dist, []string{macZIP, "Kobashi.exe"})
+	checkReleaseSums(t, dist, []string{macZIP, "Bifrost.exe"})
 }
 
 func TestSingleTargetPublishPreservesOtherInstaller(t *testing.T) {
 	dist, built := t.TempDir(), t.TempDir()
-	fixture(t, dist, map[string]string{macZIP: "old mac", "Kobashi.exe": "old windows"})
-	fixture(t, built, map[string]string{macZIP: "new mac", "Kobashi.exe": "new windows"})
+	fixture(t, dist, map[string]string{macZIP: "old mac", "Bifrost.exe": "old windows"})
+	fixture(t, built, map[string]string{macZIP: "new mac", "Bifrost.exe": "new windows"})
 	if err := publishReleases(dist, map[string]string{macZIP: filepath.Join(built, macZIP)}, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := os.ReadFile(filepath.Join(dist, "Kobashi.exe")); string(data) != "old windows" {
+	if data, _ := os.ReadFile(filepath.Join(dist, "Bifrost.exe")); string(data) != "old windows" {
 		t.Fatal("Mac build replaced Windows")
 	}
-	if err := publishReleases(dist, map[string]string{"Kobashi.exe": filepath.Join(built, "Kobashi.exe")}, "", nil); err != nil {
+	if err := publishReleases(dist, map[string]string{"Bifrost.exe": filepath.Join(built, "Bifrost.exe")}, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(dist, macZIP)); string(data) != "new mac" {
 		t.Fatal("Windows build replaced Mac")
 	}
-	checkReleaseSums(t, dist, []string{macZIP, "Kobashi.exe"})
+	checkReleaseSums(t, dist, []string{macZIP, "Bifrost.exe"})
 	if err := publishReleases(dist, map[string]string{"Kobashi-macOS-x64.zip": filepath.Join(built, macZIP)}, "", nil); err == nil {
 		t.Fatal("retired Intel filename accepted")
 	}

@@ -10,6 +10,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+	codexmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/codex"
 )
 
 func compatibleModel(id string) object {
@@ -134,11 +137,11 @@ func TestModelRoundsLimitConcurrencyAndDiscardLateAccounts(t *testing.T) {
 func TestModelMetadataAndAccountCache(t *testing.T) {
 	a := testApp(t, nil)
 	model := compatibleModel("gpt-6-sol-2029-01-01")
-	if modelLess(str(model["id"]), "gpt-6.1-sol") {
+	if catalog.Less(str(model["id"]), "gpt-6.1-sol") {
 		t.Fatal("variant date treated as a model version")
 	}
 	model["vendor"] = "NotOpenAI"
-	if len(selectModels([]object{model})) != 0 {
+	if len(codexmodel.SelectModels([]object{model})) != 0 {
 		t.Fatal("unrelated vendor accepted")
 	}
 	model["vendor"] = "OpenAI"

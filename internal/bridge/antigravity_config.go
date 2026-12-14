@@ -10,6 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	agymodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/antigravity"
 )
 
 // Only Enterprise Gateway fields are owned. Google credentials, keychain,
@@ -42,7 +45,7 @@ func (a *App) antigravityElectronData() string {
 // hosted search, tool-result images and thought signatures. OpenAI remains an
 // explicit compatibility option.
 func (a *App) antigravityWireProtocol() (string, error) {
-	b, err := readOptional(a.path("antigravity-wire.json"))
+	b, err := configfile.ReadOptional(a.path("antigravity-wire.json"))
 	if err != nil {
 		return "", err
 	}
@@ -68,7 +71,7 @@ func antigravityReadConfig(path string) (object, []byte, error) {
 		if err == nil && !info.Mode().IsRegular() {
 			return nil, nil, errors.New("Antigravity config.json must be a regular file; it was left unchanged")
 		}
-		data, err := readOptional(path)
+		data, err := configfile.ReadOptional(path)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -89,7 +92,7 @@ func antigravityReadConfig(path string) (object, []byte, error) {
 }
 
 func (a *App) antigravityJournal() (*antigravityJournal, error) {
-	data, err := readOptional(a.path("antigravity-config-state.json"))
+	data, err := configfile.ReadOptional(a.path("antigravity-config-state.json"))
 	if err != nil || data == nil {
 		return nil, err
 	}
@@ -117,7 +120,7 @@ func (a *App) injectAntigravity(parent context.Context) error {
 	}
 	// 3.1 beta.1 wrote the gateway into the user's default profile. Restore
 	// that legacy ownership first so the personal Google window remains intact;
-	// the current bridge is written only into Kobashi's managed profile below.
+	// the current bridge is written only into Bifröst's managed profile below.
 	if err := a.restoreAntigravity(); err != nil {
 		return err
 	}
@@ -131,7 +134,7 @@ func (a *App) injectAntigravity(parent context.Context) error {
 	if err != nil {
 		return err
 	}
-	models, err := antigravityConfigModels(antigravityModels(raw), protocol)
+	models, err := agymodel.ConfigModels(agymodel.Models(raw), protocol)
 	if err != nil {
 		return errors.New("This Copilot account has no compatible Gemini models for Antigravity")
 	}
@@ -159,7 +162,7 @@ func (a *App) injectAntigravity(parent context.Context) error {
 		return err
 	}
 	after = append(after, '\n')
-	current, err := readOptional(path)
+	current, err := configfile.ReadOptional(path)
 	if err == nil && !bytes.Equal(current, before) {
 		err = errors.New("Antigravity config.json changed during preparation; it was left unchanged")
 	}
@@ -167,7 +170,7 @@ func (a *App) injectAntigravity(parent context.Context) error {
 		err = errors.New("Antigravity session changed during preparation")
 	}
 	if err == nil {
-		err = writeAtomic(path, after)
+		err = configfile.WriteAtomic(path, after)
 	}
 	if err != nil {
 		return err
@@ -187,7 +190,7 @@ func (a *App) restoreAntigravity() error {
 	}
 	// A user-deleted file stays deleted; restoring does not recreate it.
 	if before == nil {
-		return removeOptional(a.path("antigravity-config-state.json"))
+		return configfile.RemoveOptional(a.path("antigravity-config-state.json"))
 	}
 	previous := object{}
 	if journal.Original != nil {
@@ -232,17 +235,17 @@ func (a *App) restoreAntigravity() error {
 		if !bytes.Equal(current, before) {
 			return errors.New("Antigravity config.json changed during restoration; it was left unchanged")
 		}
-		if err = writeAtomic(path, after); err != nil {
+		if err = configfile.WriteAtomic(path, after); err != nil {
 			return err
 		}
 	}
 	if len(unresolved) > 0 {
 		journal.Injected = unresolved
 		journal.Applied = before
-		if err := writeJSON(a.path("antigravity-config-state.json"), journal); err != nil {
+		if err := configfile.WriteJSON(a.path("antigravity-config-state.json"), journal); err != nil {
 			return err
 		}
-		return errors.New("Antigravity's previous gateway settings changed outside Kobashi; the personal profile was left unchanged and recovery evidence was kept")
+		return errors.New("Antigravity's previous gateway settings changed outside Bifröst; the personal profile was left unchanged and recovery evidence was kept")
 	}
-	return removeOptional(a.path("antigravity-config-state.json"))
+	return configfile.RemoveOptional(a.path("antigravity-config-state.json"))
 }

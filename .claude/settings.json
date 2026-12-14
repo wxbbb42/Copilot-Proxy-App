@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/block-kill-kobashi.sh"
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-kill-kobashi.sh\""
           }
         ]
       }

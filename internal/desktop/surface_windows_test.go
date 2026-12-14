@@ -2,7 +2,10 @@
 
 package desktop
 
-import "testing"
+import (
+	"bytes"
+	"testing"
+)
 
 func TestCompactDeviceSpinnerUsesItsVisibleCenter(t *testing.T) {
 	const offset = 17.0
@@ -16,8 +19,8 @@ func TestCompactDeviceSpinnerUsesItsVisibleCenter(t *testing.T) {
 
 func TestWindowsCanvasAndPrimarySurfacesAreSolid(t *testing.T) {
 	wantRGB := map[bool]map[string]uint32{
-		true:  {"base": 0x14191f, "panel": 0x1f242b, "tile": 0x2f343d, "button": 0x1e232a, "button-hover": 0x2a3037, "code": 0x0e1319},
-		false: {"base": 0xfefefe, "panel": 0xf5fdf7, "tile": 0xfefffe, "button": 0xffffff, "button-hover": 0xf1fdf5, "code": 0xf3fdf6},
+		true:  {"base": 0x100e0d, "panel": 0x211d1a, "tile": 0x342e28, "button": 0x2a2521, "button-hover": 0x4c3e32, "code": 0x171411},
+		false: {"base": 0xfaf6ef, "panel": 0xffffff, "tile": 0xf9f4ec, "button": 0xfffefd, "button-hover": 0xf6edde, "code": 0xf7eee0},
 	}
 	for _, dark := range []bool{false, true} {
 		w := &Window{dpi: 96, view: "idle", dark: dark, noTransitions: true, palette: themePalette(dark, false), status: map[string]any{}, settings: map[string]any{}}
@@ -35,7 +38,7 @@ func TestWindowsCanvasAndPrimarySurfacesAreSolid(t *testing.T) {
 				expectedName = "base"
 			}
 			if fill.A != 1 || fill.RGB != wantRGB[dark][expectedName] {
-				t.Fatalf("dark=%t %s lost the v3.1.1 opaque optical colour: got=%06x/%.2f want=%06x/1", dark, name, fill.RGB, fill.A, wantRGB[dark][expectedName])
+				t.Fatalf("dark=%t %s lost the Bifröst opaque optical colour: got=%06x/%.2f want=%06x/1", dark, name, fill.RGB, fill.A, wantRGB[dark][expectedName])
 			}
 		}
 	}
@@ -51,5 +54,35 @@ func TestHighContrastSceneRetainsSystemColors(t *testing.T) {
 	}
 	if got := visualRGB(w.surface.NRGBAAt(32, 200)); got != w.palette.text {
 		t.Errorf("system foreground border lost: %06x != %06x", got, w.palette.text)
+	}
+}
+
+func TestPrismMotionAndAccessibility(t *testing.T) {
+	w := &Window{dpi: 96, dark: true, view: "idle", animation: true, status: map[string]any{}}
+	if err := w.loadArtwork(); err != nil {
+		t.Fatal(err)
+	}
+	frame := func(phase float64) []byte {
+		w.phase = phase
+		w.surface = nil
+		w.rebuildSurface()
+		return w.surface.Pix
+	}
+	if bytes.Equal(frame(0), frame(1)) {
+		t.Fatal("no motion along the bridge")
+	}
+	w.reducedMotion = true
+	if !bytes.Equal(frame(0), frame(1)) {
+		t.Fatal("reduced motion must freeze all trails")
+	}
+	w.reducedMotion = false
+	w.view = "connected"
+	w.staticSurface = nil
+	if !bytes.Equal(frame(0), frame(1)) {
+		t.Fatal("all paused bridges must stop moving")
+	}
+	w.status["claudeEnabled"] = true
+	if bytes.Equal(frame(0), frame(1)) {
+		t.Fatal("an active bridge should light the header")
 	}
 }

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
 func profileTestRow(id string) object {
@@ -44,7 +46,7 @@ func TestGrokProfileRefreshPreservesCurrentChatsNotesAndStableModelIDs(t *testin
 	settings, _ := readDesktopObject(settingsFile)
 	settings["theme"] = "dark"
 	settings["userOptions"] = object{"zoom": 1.25}
-	if e := writeJSON(settingsFile, settings); e != nil {
+	if e := configfile.WriteJSON(settingsFile, settings); e != nil {
 		t.Fatal(e)
 	}
 	settingsBefore, _ := os.ReadFile(settingsFile)
@@ -66,7 +68,7 @@ func TestGrokProfileRefreshPreservesCurrentChatsNotesAndStableModelIDs(t *testin
 		lines = append(lines, "'"+id+"',")
 	}
 	source = source[:field.start] + strings.Join(append(lines, "]"), "\n") + "\n" + source[field.end:]
-	if e = writeAtomic(configFile, []byte(source)); e != nil {
+	if e = configfile.WriteAtomic(configFile, []byte(source)); e != nil {
 		t.Fatal(e)
 	}
 	changed := profileTestRow("grok-4.6")
@@ -124,7 +126,7 @@ func TestGrokProfileMigratesNodeDashboardBaseWithoutChangingUserState(t *testing
 	settings, _ := readDesktopObject(settingsFile)
 	settings["modelId"] = "grok-4.7"
 	settings["userOptions"] = object{"zoom": 1.25}
-	if e := writeJSON(settingsFile, settings); e != nil {
+	if e := configfile.WriteJSON(settingsFile, settings); e != nil {
 		t.Fatal(e)
 	}
 	settingsBefore, _ := os.ReadFile(settingsFile)
@@ -133,7 +135,7 @@ func TestGrokProfileMigratesNodeDashboardBaseWithoutChangingUserState(t *testing
 		t.Fatal(e)
 	}
 	source := readProfileConfig(t, root) + "\n[plugins.personal]\nenabled = true\n"
-	if e := writeAtomic(configFile, []byte(source)); e != nil {
+	if e := configfile.WriteAtomic(configFile, []byte(source)); e != nil {
 		t.Fatal(e)
 	}
 	if _, _, e := ensureGrokProfile(root, catalog, nativeURL, "new-key"); e != nil {
@@ -234,7 +236,7 @@ func TestGrokProfileConflictsNeverOverwriteUserFiles(t *testing.T) {
 	configFile := filepath.Join(root, "agent-home", "config.toml")
 	original := readProfileConfig(t, root)
 	for _, change := range []string{strings.Replace(original, "default = \"kobashi-responses\"", "default = \"personal\"", 1), strings.Replace(original, "allowed_models = [", "allowed_models = [\"*\",", 1), original + "\n[model.\"my other relay\"]\nbase_url = \"http://localhost:9\"\n"} {
-		if e := writeAtomic(configFile, []byte(change)); e != nil {
+		if e := configfile.WriteAtomic(configFile, []byte(change)); e != nil {
 			t.Fatal(e)
 		}
 		if _, _, e := ensureGrokProfile(root, catalog, url, "new"); e == nil {
@@ -244,7 +246,7 @@ func TestGrokProfileConflictsNeverOverwriteUserFiles(t *testing.T) {
 			t.Fatal("foreign profile overwritten")
 		}
 	}
-	if e := writeAtomic(configFile, []byte(original)); e != nil {
+	if e := configfile.WriteAtomic(configFile, []byte(original)); e != nil {
 		t.Fatal(e)
 	}
 	if runtime.GOOS != "windows" {

@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
 func TestBridgeEpochCancelsQuickOffOnWithoutAffectingOtherBridge(t *testing.T) {
@@ -38,7 +40,7 @@ func TestBridgeEpochCancelsQuickOffOnWithoutAffectingOtherBridge(t *testing.T) {
 func TestStandaloneGrokUsesPersistedRevisionWithoutOwningOtherConfig(t *testing.T) {
 	a := testApp(t, nil)
 	data := object{"github_token": "account", "codexEnabled": true, "claudeEnabled": true, "grokEnabled": true, "grokRevision": "one"}
-	if err := writeJSON(a.path("session.json"), data); err != nil {
+	if err := configfile.WriteJSON(a.path("session.json"), data); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.LoadGrokSession(); err != nil {
@@ -51,7 +53,7 @@ func TestStandaloneGrokUsesPersistedRevisionWithoutOwningOtherConfig(t *testing.
 	ctx, cancel, stale := a.bindSession(context.Background(), "grok")
 	defer cancel()
 	data["grokRevision"] = "two"
-	if err := writeJSON(a.path("session.json"), data); err != nil {
+	if err := configfile.WriteJSON(a.path("session.json"), data); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.LoadGrokSession(); err != nil {

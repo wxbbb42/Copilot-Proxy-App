@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"testing"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
 )
 
 func TestTLSNeverTrustsAnUnverifiedCertificate(t *testing.T) {
@@ -146,7 +148,7 @@ func TestUpstreamDoesNotFollowRedirectOrReplayBody(t *testing.T) {
 	defer server.Close()
 	a := testApp(t, nil)
 	a.client = server.Client()
-	r, err := a.request(context.Background(), "POST", server.URL, []byte(`{"private":"conversation"}`), headers("synthetic-token"))
+	r, err := a.request(context.Background(), "POST", server.URL, []byte(`{"private":"conversation"}`), copilot.Headers("synthetic-token"))
 	if err != nil {
 		t.Fatal(err)
 	}

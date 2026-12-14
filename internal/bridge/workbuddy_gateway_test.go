@@ -12,6 +12,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/responses"
+	toolwire "github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/tools"
+	wbmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/workbuddy"
 )
 
 func workbuddyTestApp(t *testing.T, transport roundTripFunc) *App {
@@ -92,7 +96,7 @@ func TestWorkBuddyGatewayPreservesNativeResponsesHarnessAndCredentialBoundary(t 
 }
 
 func TestWorkBuddyFriendlyClientIDMapsToAndFromNativeUpstreamModel(t *testing.T) {
-	const clientID = "GPT-6.2 Sol · Kobashi"
+	const clientID = "GPT-6.2 Sol · Bifröst"
 	a := workbuddyTestApp(t, func(r *http.Request) (*http.Response, error) {
 		data, _ := io.ReadAll(r.Body)
 		body, _ := decodeObject(data)
@@ -128,7 +132,7 @@ func TestWorkBuddyModelsEndpointPublishesOnlyFriendlyClientIDs(t *testing.T) {
 	var got object
 	_ = json.Unmarshal(w.Body.Bytes(), &got)
 	rows := arr(got["data"])
-	if len(rows) != 1 || obj(rows[0])["id"] != "GPT-6.2 Sol · Kobashi" || obj(rows[0])["display_name"] != "GPT-6.2 Sol · Kobashi" || strings.Contains(str(obj(rows[0])["id"]), ":") {
+	if len(rows) != 1 || obj(rows[0])["id"] != "GPT-6.2 Sol · Bifröst" || obj(rows[0])["display_name"] != "GPT-6.2 Sol · Bifröst" || strings.Contains(str(obj(rows[0])["id"]), ":") {
 		t.Fatalf("models endpoint leaked the raw model ID: %#v", rows)
 	}
 }
@@ -152,7 +156,7 @@ func TestWorkBuddyGatewayKeepsNeonOnResponsesFacadeWhileRoutingCopilotChat(t *te
 	})
 	a.rawModels = []object{neon}
 	w := workbuddyCall(t, a, object{
-		"model": "Gemini 4 Neon · Kobashi", "stream": false, "instructions": "official WorkBuddy harness",
+		"model": "Gemini 4 Neon · Bifröst", "stream": false, "instructions": "official WorkBuddy harness",
 		"reasoning": object{"effort": "medium", "summary": "auto"},
 		"input":     []any{object{"role": "user", "content": []any{object{"type": "input_text", "text": "hello"}}}},
 	}, nil)
@@ -166,7 +170,7 @@ func TestWorkBuddyGatewayKeepsNeonOnResponsesFacadeWhileRoutingCopilotChat(t *te
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["object"] != "response" || got["status"] != "completed" || got["model"] != "Gemini 4 Neon · Kobashi" || nested(got, "usage", "input_tokens") != float64(9) {
+	if got["object"] != "response" || got["status"] != "completed" || got["model"] != "Gemini 4 Neon · Bifröst" || nested(got, "usage", "input_tokens") != float64(9) {
 		t.Fatalf("Chat response was not restored to Responses: %#v", got)
 	}
 	output := arr(got["output"])
@@ -183,13 +187,13 @@ func TestWorkBuddyResponsesToolAliasesAndSchemaRepairsRoundTrip(t *testing.T) {
 		"tools":       []any{object{"type": "function", "name": name, "parameters": object{"type": "object", "$schema": "https://json-schema.org/draft/2020-12/schema"}}},
 		"tool_choice": object{"type": "function", "name": name},
 	}
-	route := workbuddyModels([]object{workbuddyTestModel()})[0]
+	route := wbmodel.Models([]object{workbuddyTestModel()})[0]
 	wire, names, err := prepareWorkBuddyRequest(jsonBytes(body), body, route)
 	if err != nil {
 		t.Fatal(err)
 	}
-	alias := names.wire(name)
-	if alias == name || !copilotToolName.MatchString(alias) {
+	alias := names.Wire(name)
+	if alias == name || !toolwire.ValidName.MatchString(alias) {
 		t.Fatalf("invalid tool was not mapped safely: %q", alias)
 	}
 	var prepared object
@@ -202,7 +206,7 @@ func TestWorkBuddyResponsesToolAliasesAndSchemaRepairsRoundTrip(t *testing.T) {
 		t.Fatalf("tool request mapping incomplete: %#v", prepared)
 	}
 	aliases := map[string]string{alias: name}
-	responseBytes, err := workbuddyResponse(jsonBytes(object{"output": []any{object{"type": "function_call", "id": "item", "call_id": "call", "name": alias, "arguments": `{}`}}}), aliases, modelAlias{})
+	responseBytes, err := workbuddyResponse(jsonBytes(object{"output": []any{object{"type": "function_call", "id": "item", "call_id": "call", "name": alias, "arguments": `{}`}}}), aliases, responses.ModelAlias{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +220,7 @@ func TestWorkBuddyResponsesToolAliasesAndSchemaRepairsRoundTrip(t *testing.T) {
 		"event: response.output_item.added\ndata: " + string(jsonBytes(object{"type": "response.output_item.added", "response_id": "resp", "output_index": 0, "item": object{"type": "function_call", "id": "item-one", "call_id": "call-one", "name": alias, "arguments": ""}})) + "\n\n" +
 		"event: response.output_item.done\ndata: " + string(jsonBytes(object{"type": "response.output_item.done", "response_id": "wrong", "output_index": 0, "item": object{"type": "function_call", "id": "item-two", "call_id": "call-two", "name": alias, "arguments": `{}`}})) + "\n\n"
 	var output bytes.Buffer
-	if err := workbuddyStream(strings.NewReader(events), &output, aliases, modelAlias{}, nil); err != nil {
+	if err := workbuddyStream(strings.NewReader(events), &output, aliases, responses.ModelAlias{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	text := output.String()
@@ -248,7 +252,7 @@ func TestWorkBuddyResponseNormalizesStrictCompletionUsageAndAnnotations(t *testi
 			},
 		},
 	}
-	data, err := workbuddyResponse(jsonBytes(completion), nil, modelAlias{})
+	data, err := workbuddyResponse(jsonBytes(completion), nil, responses.ModelAlias{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +275,7 @@ func TestWorkBuddyResponseNormalizesStrictCompletionUsageAndAnnotations(t *testi
 
 	// An already numeric extension is valid for WorkBuddy and remains intact.
 	nested(completion, "response", "usage", "input_tokens_details").(object)["cache_write_tokens_details"] = 2
-	data, err = workbuddyResponse(jsonBytes(completion), nil, modelAlias{})
+	data, err = workbuddyResponse(jsonBytes(completion), nil, responses.ModelAlias{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,11 +289,11 @@ func TestWorkBuddyStreamNormalizesCompletionAfterTextWasDelivered(t *testing.T) 
 	events := "data: {\"type\":\"response.output_text.delta\",\"delta\":\"done\"}\n\n" +
 		"event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"model\":\"gpt-6.2-sol\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"done\"}]}],\"usage\":{\"input_tokens\":9,\"input_tokens_details\":{\"cached_tokens\":4,\"cache_write_tokens_details\":{\"ephemeral_5m_input_tokens\":2}}}}}\n\n"
 	var output bytes.Buffer
-	if err := workbuddyStream(strings.NewReader(events), &output, nil, modelAlias{From: "gpt-6.2-sol", To: "GPT-6.2 Sol · Kobashi"}, nil); err != nil {
+	if err := workbuddyStream(strings.NewReader(events), &output, nil, responses.ModelAlias{From: "gpt-6.2-sol", To: "GPT-6.2 Sol · Bifröst"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	text := output.String()
-	if !strings.Contains(text, `"delta":"done"`) || strings.Contains(text, "cache_write_tokens_details") || !strings.Contains(text, `"annotations":[]`) || !strings.Contains(text, `"model":"GPT-6.2 Sol · Kobashi"`) || !strings.Contains(text, "response.completed") {
+	if !strings.Contains(text, `"delta":"done"`) || strings.Contains(text, "cache_write_tokens_details") || !strings.Contains(text, `"annotations":[]`) || !strings.Contains(text, `"model":"GPT-6.2 Sol · Bifröst"`) || !strings.Contains(text, "response.completed") {
 		t.Fatalf("stream completion was not made WorkBuddy-safe: %s", text)
 	}
 }

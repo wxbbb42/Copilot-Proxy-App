@@ -31,7 +31,7 @@ final class Reference: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         web = WKWebView(frame: NSRect(x:0,y:0,width:400,height:456),configuration:config)
         web.navigationDelegate = self
         window = NSWindow(contentRect:NSRect(x:0,y:0,width:400,height:456),styleMask:[.titled],backing:.buffered,defer:false)
-        window.title="Kobashi Visual Reference — isolated"
+        window.title="Bifröst Visual Reference — isolated"
         window.contentView=web
         window.orderFront(nil)
         var html = try! String(contentsOf: source.appendingPathComponent("ui.html"),encoding:.utf8)
@@ -42,7 +42,9 @@ final class Reference: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let png = try! Data(contentsOf: source.appendingPathComponent("codex.png"))
         html = html.replacingOccurrences(of:"/codex-logo.png",with:"data:image/png;base64,"+png.base64EncodedString())
         html = html.replacingOccurrences(of:"var P=4,D=3,W=0,H=0,t=0,",with:"var P=4,D=3,W=0,H=0,t=\(phase),")
+        html = html.replacingOccurrences(of:"Kobashi",with:"Bifröst")
         html = html.replacingOccurrences(of:"<link rel=\"icon\" type=\"image/svg+xml\" href=\"/kobashi.svg?v=4\"/>",with:"")
+        html = html.replacingOccurrences(of:"Kobashi",with:"Bifröst")
         html = html.replacingOccurrences(of:"<link rel=\"manifest\" href=\"/manifest.json\"/>",with:"")
         web.loadHTMLString(html,baseURL:nil)
     }

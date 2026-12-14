@@ -13,16 +13,18 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 )
 
 type claudeSearchPlan struct {
 	Tool, SearchTool object
 	Query            string
-	Routes           []claudeRoute
+	Routes           []clauderoutes.Route
 	ResultsOnly      bool
 }
 
-func asResponsesRoute(route claudeRoute) *claudeRoute {
+func asResponsesRoute(route clauderoutes.Route) *clauderoutes.Route {
 	if route.Format == "responses" {
 		return &route
 	}
@@ -36,13 +38,13 @@ func asResponsesRoute(route claudeRoute) *claudeRoute {
 	}
 	return nil
 }
-func claudeSearchRoutes(selected claudeRoute, catalog []claudeRoute) []claudeRoute {
-	routes := []claudeRoute{}
+func claudeSearchRoutes(selected clauderoutes.Route, catalog []clauderoutes.Route) []clauderoutes.Route {
+	routes := []clauderoutes.Route{}
 	primary := asResponsesRoute(selected)
 	if primary != nil {
 		routes = append(routes, *primary)
 	}
-	alternatives := []claudeRoute{}
+	alternatives := []clauderoutes.Route{}
 	for _, r := range catalog {
 		if primary != nil && r.Model["id"] == primary.Model["id"] {
 			continue
@@ -100,7 +102,7 @@ func searchDomainHosts(value any, allow bool) ([]string, error) {
 	}
 	return hosts, nil
 }
-func planClaudeSearch(body object, selected claudeRoute, catalog []claudeRoute, headers http.Header) (*claudeSearchPlan, error) {
+func planClaudeSearch(body object, selected clauderoutes.Route, catalog []clauderoutes.Route, headers http.Header) (*claudeSearchPlan, error) {
 	tools := arr(body["tools"])
 	if len(tools) != 1 {
 		return nil, nil
@@ -221,7 +223,7 @@ func modelLacksClaudeSearch(err error) bool {
 	}
 	return regexp.MustCompile(`(?i)not supported|does not support|unsupported|not available (?:for|on|with) this model|not a supported tool`).MatchString(message) || (g.Parameter != "" && regexp.MustCompile(`(?i)supported values (?:are|include)`).MatchString(message))
 }
-func runClaudeSearch(plan *claudeSearchPlan, body object, fetch func(claudeRoute, object) (object, error)) (object, error) {
+func runClaudeSearch(plan *claudeSearchPlan, body object, fetch func(clauderoutes.Route, object) (object, error)) (object, error) {
 	for i, route := range plan.Routes {
 		reply, err := fetch(route, claudeSearchPayload(plan, route.Model, body["max_tokens"]))
 		var blocks []any

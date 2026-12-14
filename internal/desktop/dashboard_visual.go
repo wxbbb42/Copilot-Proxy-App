@@ -1,8 +1,7 @@
 package desktop
 
-// The CSS in assets/ui.html is the retained 2.4.3 visual contract. These
-// platform-independent calculations reproduce its compositing and animation;
-// Windows paints their pixels with native GDI and retains native controls.
+// Bifröst keeps the compact native layout and animation curves of the original
+// dashboard. Windows composites the new palette into an opaque GDI surface.
 import (
 	"image"
 	"image/color"
@@ -23,13 +22,13 @@ type dashboardColors struct {
 func dashboardTheme(dark bool) dashboardColors {
 	if dark {
 		return dashboardColors{
-			Base: 0x0a0c10, Foreground: 0xe6edf3, Muted: 0x8b949e, Accent: 0x58a6ff, Secondary: 0xa371f7, Danger: 0xf85149, Toggle: 0x21262d, ToggleBorder: 0x30363d, On: 0x1f6feb, Dot: 0x58a6ff, DotGray: 0x484f58, BadgeText: 0x58a6ff,
-			Card: visualColor{0x161b22, .85}, Panel: visualColor{0x21262d, .85}, PanelBorder: visualColor{0x30363d, .5}, Button: visualColor{0x21262d, .8}, ButtonBorder: visualColor{0x30363d, .8}, ButtonHover: visualColor{0x30363d, .8}, HoverBorder: visualColor{0x58a6ff, .3}, Code: visualColor{0x0d1117, .8}, CodeBorder: visualColor{0x30363d, .6}, Tile: visualColor{0x3c424a, .55}, TileBorder: visualColor{0x525860, .5}, Badge: visualColor{0x58a6ff, .1}, BadgeBorder: visualColor{0x58a6ff, .2}, OnShadow: visualColor{0x1f6feb, .25}, DotShadow: visualColor{0x58a6ff, .35},
+			Base: 0x100e0d, Foreground: 0xfff7eb, Muted: 0xbfb3a5, Accent: 0xffd28b, Secondary: 0xe69b54, Danger: 0xff9486, Toggle: 0x312b26, ToggleBorder: 0x5b4a3b, On: 0xf5ba6d, Dot: 0xffd28b, DotGray: 0x766b61, BadgeText: 0xffd28b,
+			Card: visualColor{0x100e0d, .85}, Panel: visualColor{0x312b26, .85}, PanelBorder: visualColor{0x5b4a3b, .5}, Button: visualColor{0x312b26, .8}, ButtonBorder: visualColor{0x5b4a3b, .8}, ButtonHover: visualColor{0x5b4a3b, .8}, HoverBorder: visualColor{0xffd28b, .3}, Code: visualColor{0x191512, .8}, CodeBorder: visualColor{0x5b4a3b, .6}, Tile: visualColor{0x3e352e, .55}, TileBorder: visualColor{0x675848, .5}, Badge: visualColor{0xffd28b, .1}, BadgeBorder: visualColor{0xffd28b, .2}, OnShadow: visualColor{0xf5ba6d, .25}, DotShadow: visualColor{0xffd28b, .35},
 		}
 	}
 	return dashboardColors{
-		Base: 0xf0f4f0, Foreground: 0x1a2e1a, Muted: 0x5a6e5a, Accent: 0x15803d, Secondary: 0x0891b2, Danger: 0xdc2626, Toggle: 0xd1d5db, ToggleBorder: 0x9ca3af, On: 0x238636, Dot: 0x3fb950, DotGray: 0x9ca3af, BadgeText: 0x16a34a,
-		Card: visualColor{0xffffff, .9}, Panel: visualColor{0xf0fdf4, .6}, PanelBorder: visualColor{0x2e8b57, .12}, Button: visualColor{0xffffff, .9}, ButtonBorder: visualColor{0x2e8b57, .25}, ButtonHover: visualColor{0xf0fdf4, .9}, HoverBorder: visualColor{0x22c55e, .5}, Code: visualColor{0xf0fdf4, .8}, CodeBorder: visualColor{0x2e8b57, .15}, Tile: visualColor{0xffffff, .9}, TileBorder: visualColor{0x2e8b57, .15}, Badge: visualColor{0x22c55e, .1}, BadgeBorder: visualColor{0x22c55e, .25}, OnShadow: visualColor{0x238636, .3}, DotShadow: visualColor{0x3fb950, .4},
+		Base: 0xfaf6ef, Foreground: 0x2a1c14, Muted: 0x706052, Accent: 0x884914, Secondary: 0x9e5720, Danger: 0xb13527, Toggle: 0xe2d9cc, ToggleBorder: 0xa99b8c, On: 0x995312, Dot: 0xab621b, DotGray: 0xa99b8c, BadgeText: 0x814410,
+		Card: visualColor{0xffffff, .9}, Panel: visualColor{0xf6ecdc, .6}, PanelBorder: visualColor{0x906137, .12}, Button: visualColor{0xffffff, .9}, ButtonBorder: visualColor{0x906137, .25}, ButtonHover: visualColor{0xf6ecdc, .9}, HoverBorder: visualColor{0xa86220, .5}, Code: visualColor{0xf6ecdc, .8}, CodeBorder: visualColor{0x906137, .15}, Tile: visualColor{0xffffff, .9}, TileBorder: visualColor{0x906137, .15}, Badge: visualColor{0xa86220, .1}, BadgeBorder: visualColor{0xa86220, .25}, OnShadow: visualColor{0x995312, .3}, DotShadow: visualColor{0xab621b, .4},
 	}
 }
 func visualMix(a, b uint32, t float64) uint32 {

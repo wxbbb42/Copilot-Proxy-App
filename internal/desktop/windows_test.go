@@ -14,7 +14,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/xjin6/kobashi/internal/bridge"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/bridge"
 )
 
 func freePort(t *testing.T) int {

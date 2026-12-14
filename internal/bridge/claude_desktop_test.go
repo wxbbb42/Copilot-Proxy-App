@@ -9,6 +9,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 )
 
 func desktopTestApp(t *testing.T) *App {
@@ -32,7 +35,7 @@ func TestClaudeDesktopJournalPreservesForeignGatewayAndRuntimeEdits(t *testing.T
 			t.Fatal(e)
 		}
 	}
-	routes := buildClaudeRoutes([]object{serviceTestModel("gpt-6-test", "OpenAI", "/responses")})
+	routes := clauderoutes.BuildRoutes([]object{serviceTestModel("gpt-6-test", "OpenAI", "/responses")})
 	if e := a.applyClaudeDesktop(routes, false); e != nil {
 		t.Fatal(e)
 	}
@@ -125,7 +128,7 @@ func TestClaudeDesktopWindowsRedirectedFolders(t *testing.T) {
 func TestClaudeGatewayKeyContinuityAndSymlinkRefusal(t *testing.T) {
 	a := desktopTestApp(t)
 	path := a.path("claude-gateway-key")
-	if e := writeAtomic(path, []byte("legacy-key\n")); e != nil {
+	if e := configfile.WriteAtomic(path, []byte("legacy-key\n")); e != nil {
 		t.Fatal(e)
 	}
 	key, e := a.claudeGatewayKey()

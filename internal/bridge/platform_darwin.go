@@ -13,10 +13,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
-func replaceFile(source, target string) error { return os.Rename(source, target) }
-func hideCommand(cmd *exec.Cmd)               {}
+func hideCommand(cmd *exec.Cmd) {}
 func xmlString(s string) string {
 	var b strings.Builder
 	_ = xml.EscapeText(&b, []byte(s))
@@ -25,10 +26,10 @@ func xmlString(s string) string {
 func configureStartup(options Options, enabled bool) error {
 	path := filepath.Join(options.Home, "Library", "LaunchAgents", "com.xjin6.kobashi.plist")
 	if !enabled {
-		return removeOptional(path)
+		return configfile.RemoveOptional(path)
 	}
 	if options.AppPath == "" {
-		return errors.New("start at login requires the installed Kobashi.app")
+		return errors.New("start at login requires the installed Bifröst.app")
 	}
 	contents := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -36,7 +37,7 @@ func configureStartup(options Options, enabled bool) error {
 <key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-a</string><string>` + xmlString(options.AppPath) + `</string><string>--args</string><string>--startup</string></array>
 <key>RunAtLoad</key><true/><key>LimitLoadToSessionType</key><string>Aqua</string></dict></plist>
 `
-	return writeAtomic(path, []byte(contents))
+	return configfile.WriteAtomic(path, []byte(contents))
 }
 func osCommand(name string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)

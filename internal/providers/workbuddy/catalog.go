@@ -1,4 +1,4 @@
-package bridge
+package workbuddy
 
 import (
 	"errors"
@@ -6,13 +6,16 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/jsonx"
 )
 
-const workbuddyOwnerField = "KOBASHI_WORKBUDDY_OWNER"
-const workbuddyOwnerValue = "v1"
-const workbuddyUpstreamField = "KOBASHI_WORKBUDDY_MODEL"
+const OwnerField = "KOBASHI_WORKBUDDY_OWNER"
+const OwnerValue = "v1"
+const UpstreamField = "KOBASHI_WORKBUDDY_MODEL"
 
-type workbuddyModel struct {
+type Model struct {
 	ID, ClientID, Name, Format, Endpoint string
 	Model                                object
 	Input, Output                        int
@@ -20,7 +23,7 @@ type workbuddyModel struct {
 }
 
 func workbuddyResponsesEndpoint(model object) string {
-	for _, path := range stringsOf(model["supported_endpoints"]) {
+	for _, path := range jsonx.StringsOf(model["supported_endpoints"]) {
 		clean := strings.TrimRight(strings.SplitN(path, "?", 2)[0], "/")
 		if clean == "/responses" || clean == "/v1/responses" {
 			return clean
@@ -30,7 +33,7 @@ func workbuddyResponsesEndpoint(model object) string {
 }
 
 func workbuddyChatEndpoint(model object) string {
-	for _, path := range stringsOf(model["supported_endpoints"]) {
+	for _, path := range jsonx.StringsOf(model["supported_endpoints"]) {
 		clean := strings.TrimRight(strings.SplitN(path, "?", 2)[0], "/")
 		if clean == "/chat/completions" || clean == "/v1/chat/completions" {
 			return clean
@@ -43,7 +46,7 @@ func workbuddyTransport(model object) (string, string) {
 	if endpoint := workbuddyResponsesEndpoint(model); endpoint != "" {
 		return "responses", endpoint
 	}
-	id, vendor := strings.ToLower(str(model["id"])), strings.ToLower(str(model["vendor"]))
+	id, vendor := strings.ToLower(jsonx.String(model["id"])), strings.ToLower(jsonx.String(model["vendor"]))
 	if (strings.HasPrefix(id, "gemini-") || vendor == "google") && strings.HasPrefix(id, "gemini-") {
 		if endpoint := workbuddyChatEndpoint(model); endpoint != "" {
 			return "chat", endpoint
@@ -55,58 +58,58 @@ func workbuddyTransport(model object) (string, string) {
 // WorkBuddy AI 5.12.3 speaks the Responses wire natively for custom models.
 // Only publish account-visible Copilot models that declare the complete
 // streaming/tool contract; the official WorkBuddy harness remains the caller.
-func workbuddyModels(raw []object) []workbuddyModel {
-	out := []workbuddyModel{}
+func Models(raw []object) []Model {
+	out := []Model{}
 	seen := map[string]bool{}
 	for _, model := range raw {
-		id := strings.TrimSpace(str(model["id"]))
-		if id == "" || seen[id] || fastBaseID(id) != "" || !antigravityModelID.MatchString(id) {
+		id := strings.TrimSpace(jsonx.String(model["id"]))
+		if id == "" || seen[id] || catalog.FastBaseID(id) != "" || !catalog.ValidID.MatchString(id) {
 			continue
 		}
-		if nested(model, "capabilities", "type") != "chat" ||
-			nested(model, "capabilities", "supports", "streaming") != true ||
-			nested(model, "capabilities", "supports", "tool_calls") != true {
+		if jsonx.Nested(model, "capabilities", "type") != "chat" ||
+			jsonx.Nested(model, "capabilities", "supports", "streaming") != true ||
+			jsonx.Nested(model, "capabilities", "supports", "tool_calls") != true {
 			continue
 		}
 		if picker, ok := model["model_picker_enabled"]; ok && picker != true {
 			continue
 		}
-		if policy := strings.ToLower(str(nested(model, "policy", "state"))); policy != "" && policy != "enabled" {
+		if policy := strings.ToLower(jsonx.String(jsonx.Nested(model, "policy", "state"))); policy != "" && policy != "enabled" {
 			continue
 		}
-		if internalModel.MatchString(id + " " + str(model["name"]) + " " + str(model["description"])) {
+		if catalog.InternalModel.MatchString(id + " " + jsonx.String(model["name"]) + " " + jsonx.String(model["description"])) {
 			continue
 		}
 		format, endpoint := workbuddyTransport(model)
 		if endpoint == "" {
 			continue
 		}
-		input := copilotTokenLimit(model, false, "max_prompt_tokens", "max_context_window_tokens")
-		output := copilotTokenLimit(model, false, "max_output_tokens")
+		input := catalog.TokenLimit(model, false, "max_prompt_tokens", "max_context_window_tokens")
+		output := catalog.TokenLimit(model, false, "max_output_tokens")
 		if input <= 0 || output <= 0 {
 			continue
 		}
-		name := strings.TrimSpace(str(model["name"]))
+		name := strings.TrimSpace(jsonx.String(model["name"]))
 		if name == "" {
 			name = id
 		}
 		efforts := []string{}
-		for _, allowed := range protocolValues["reasoning.effort"] {
-			for _, advertised := range stringsOf(advertisedEfforts(model)) {
-				if strings.EqualFold(allowed, advertised) && !contains(efforts, allowed) {
+		for _, allowed := range catalog.ProtocolValues["reasoning.effort"] {
+			for _, advertised := range jsonx.StringsOf(catalog.AdvertisedEfforts(model)) {
+				if strings.EqualFold(allowed, advertised) && !jsonx.Contains(efforts, allowed) {
 					efforts = append(efforts, allowed)
 				}
 			}
 		}
-		out = append(out, workbuddyModel{ID: id, Name: name, Format: format, Endpoint: endpoint, Model: model, Input: input, Output: output, Efforts: efforts})
+		out = append(out, Model{ID: id, Name: name, Format: format, Endpoint: endpoint, Model: model, Input: input, Output: output, Efforts: efforts})
 		seen[id] = true
 	}
-	sort.SliceStable(out, func(i, j int) bool { return modelLess(out[i].ID, out[j].ID) })
-	_, _ = assignWorkBuddyClientIDs(out, nil)
+	sort.SliceStable(out, func(i, j int) bool { return catalog.Less(out[i].ID, out[j].ID) })
+	_, _ = AssignWorkBuddyClientIDs(out, nil)
 	return out
 }
 
-func workbuddyDisplayAlias(name, upstream string) string {
+func DisplayAlias(name, upstream string) string {
 	name = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return -1
@@ -121,11 +124,11 @@ func workbuddyDisplayAlias(name, upstream string) string {
 	if len(runes) > 80 {
 		name = strings.TrimSpace(string(runes[:80]))
 	}
-	return name + " · Kobashi"
+	return name + " · Bifröst"
 }
 
-func workbuddyAliasFallback(base, upstream string, used map[string]bool) string {
-	hash := digest(upstream)
+func WorkbuddyAliasFallback(base, upstream string, used map[string]bool) string {
+	hash := catalog.Digest(upstream)
 	for length := 6; length <= 16; length += 2 {
 		candidate := fmt.Sprintf("%s (%s)", base, hash[:length])
 		if !used[candidate] {
@@ -143,7 +146,7 @@ func workbuddyAliasFallback(base, upstream string, used map[string]bool) string 
 // Persisted routes keep a clean WorkBuddy-facing ID stable even if a future
 // Copilot catalog changes only the display name. The map is client ID ->
 // upstream model ID. Every other model receives a deterministic friendly ID.
-func assignWorkBuddyClientIDs(models []workbuddyModel, persisted map[string]string) ([]workbuddyModel, error) {
+func AssignWorkBuddyClientIDs(models []Model, persisted map[string]string) ([]Model, error) {
 	used := map[string]bool{}
 	byUpstream := map[string]string{}
 	for client, upstream := range persisted {
@@ -166,9 +169,9 @@ func assignWorkBuddyClientIDs(models []workbuddyModel, persisted map[string]stri
 		if models[i].ClientID != "" {
 			continue
 		}
-		client := workbuddyDisplayAlias(models[i].Name, models[i].ID)
+		client := DisplayAlias(models[i].Name, models[i].ID)
 		if used[client] {
-			client = workbuddyAliasFallback(client, models[i].ID, used)
+			client = WorkbuddyAliasFallback(client, models[i].ID, used)
 		}
 		models[i].ClientID = client
 		used[client] = true
@@ -176,7 +179,7 @@ func assignWorkBuddyClientIDs(models []workbuddyModel, persisted map[string]stri
 	return models, nil
 }
 
-func workbuddyRouteClientID(model workbuddyModel) string {
+func RouteClientID(model Model) string {
 	if model.ClientID != "" {
 		return model.ClientID
 	}
@@ -185,21 +188,21 @@ func workbuddyRouteClientID(model workbuddyModel) string {
 
 func workbuddyDefaultEffort(values []string) string {
 	for _, preferred := range []string{"high", "medium", "low", "xhigh", "max", "minimal", "none"} {
-		if contains(values, preferred) {
+		if jsonx.Contains(values, preferred) {
 			return preferred
 		}
 	}
 	return ""
 }
 
-func workbuddyModelDefaultEffort(model workbuddyModel) string {
-	if strings.HasPrefix(strings.ToLower(model.ID), "gemini-") && contains(model.Efforts, "medium") {
+func ModelDefaultEffort(model Model) string {
+	if strings.HasPrefix(strings.ToLower(model.ID), "gemini-") && jsonx.Contains(model.Efforts, "medium") {
 		return "medium"
 	}
 	return workbuddyDefaultEffort(model.Efforts)
 }
 
-func workbuddyVendor(model workbuddyModel) string {
+func WorkbuddyVendor(model Model) string {
 	id := strings.ToLower(model.ID)
 	switch {
 	case strings.HasPrefix(id, "mai-"):
@@ -211,35 +214,35 @@ func workbuddyVendor(model workbuddyModel) string {
 	case strings.HasPrefix(id, "gpt-") || strings.HasPrefix(id, "o1-") || strings.HasPrefix(id, "o3-"):
 		return "OpenAI"
 	}
-	if vendor := strings.TrimSpace(str(model.Model["vendor"])); vendor != "" {
+	if vendor := strings.TrimSpace(jsonx.String(model.Model["vendor"])); vendor != "" {
 		return vendor
 	}
-	return "Kobashi"
+	return "Bifröst"
 }
 
-func workbuddyConfigEntries(models []workbuddyModel, gateway, key string) ([]object, error) {
+func ConfigEntries(models []Model, gateway, key string) ([]object, error) {
 	if len(models) == 0 {
 		return nil, errors.New("no_workbuddy_models")
 	}
 	out := make([]object, 0, len(models))
 	for _, model := range models {
-		clientID := workbuddyRouteClientID(model)
+		clientID := RouteClientID(model)
 		entry := object{
-			"id":                   clientID,
-			"name":                 clientID,
-			"vendor":               workbuddyVendor(model),
-			"url":                  gateway,
-			"apiKey":               key,
-			"api":                  "openai-responses",
-			"supportsToolCall":     true,
-			"supportsImages":       nested(model.Model, "capabilities", "supports", "vision") == true,
-			"supportsReasoning":    len(model.Efforts) > 0,
-			"onlyReasoning":        len(model.Efforts) > 0 && !contains(model.Efforts, "none"),
-			"maxInputTokens":       model.Input,
-			"maxOutputTokens":      model.Output,
-			"relatedModels":        object{"lite": clientID, "reasoning": clientID},
-			workbuddyOwnerField:    workbuddyOwnerValue,
-			workbuddyUpstreamField: model.ID,
+			"id":                clientID,
+			"name":              clientID,
+			"vendor":            WorkbuddyVendor(model),
+			"url":               gateway,
+			"apiKey":            key,
+			"api":               "openai-responses",
+			"supportsToolCall":  true,
+			"supportsImages":    jsonx.Nested(model.Model, "capabilities", "supports", "vision") == true,
+			"supportsReasoning": len(model.Efforts) > 0,
+			"onlyReasoning":     len(model.Efforts) > 0 && !jsonx.Contains(model.Efforts, "none"),
+			"maxInputTokens":    model.Input,
+			"maxOutputTokens":   model.Output,
+			"relatedModels":     object{"lite": clientID, "reasoning": clientID},
+			OwnerField:          OwnerValue,
+			UpstreamField:       model.ID,
 		}
 		if strings.HasPrefix(strings.ToLower(model.ID), "mai-") {
 			entry["iconUrl"] = "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@2.13.0/dark/microsoft-color.png"
@@ -250,9 +253,9 @@ func workbuddyConfigEntries(models []workbuddyModel, gateway, key string) ([]obj
 				efforts[i] = effort
 			}
 			entry["reasoning"] = object{
-				"defaultEffort":      workbuddyModelDefaultEffort(model),
+				"defaultEffort":      ModelDefaultEffort(model),
 				"supportedEfforts":   efforts,
-				"canDisableThinking": contains(model.Efforts, "none"),
+				"canDisableThinking": jsonx.Contains(model.Efforts, "none"),
 				"summary":            "auto",
 			}
 		}
@@ -261,14 +264,27 @@ func workbuddyConfigEntries(models []workbuddyModel, gateway, key string) ([]obj
 	return out, nil
 }
 
-func resolveWorkBuddyModel(models []workbuddyModel, requested string) *workbuddyModel {
+func ResolveWorkBuddyModel(models []Model, requested string) *Model {
 	id := strings.TrimSpace(strings.TrimPrefix(requested, "custom-local:"))
 	for i := range models {
-		if workbuddyRouteClientID(models[i]) == id || models[i].ID == id {
+		if RouteClientID(models[i]) == id || models[i].ID == id {
 			route := models[i]
 			route.ClientID = id
 			return &route
 		}
 	}
+	// Old conversations can outlive an ownership journal. Only accept the
+	// exact former spelling of an existing alias, after checking exact IDs.
+	if strings.Contains(id, " · Kobashi") {
+		renamed := strings.Replace(id, " · Kobashi", " · Bifröst", 1)
+		for _, m := range models {
+			if RouteClientID(m) == renamed {
+				m.ClientID = id
+				return &m
+			}
+		}
+	}
 	return nil
 }
+
+type object = map[string]any

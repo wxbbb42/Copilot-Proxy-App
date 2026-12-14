@@ -16,10 +16,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/xjin6/kobashi/assets"
-	"github.com/xjin6/kobashi/internal/bridge"
-	"github.com/xjin6/kobashi/internal/desktop"
-	"github.com/xjin6/kobashi/internal/imagemcp"
+	"github.com/wxbbb42/Copilot-Proxy-App/assets"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/bridge"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/desktop"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/imagemcp"
 )
 
 var Version = "dev"
@@ -28,7 +28,7 @@ var BuildDate = ""
 func main() {
 	headless := flag.Bool("no-open", false, "Run the native bridge without a window")
 	imageMCP := flag.Bool("image-mcp", false, "Serve the local image tool over stdio")
-	bridgePID := flag.Int("bridge-pid", 0, "Exit image MCP when this Kobashi bridge process exits")
+	bridgePID := flag.Int("bridge-pid", 0, "Exit image MCP when this Bifröst bridge process exits")
 	selfTest := flag.Bool("self-test", false, "Report native runtime and embedded assets without starting services")
 	licenses := flag.Bool("licenses", false, "Print bundled third-party notices without starting services")
 	grokOnly := flag.Bool("grok-only", false, "Run only the Grok gateway using the desktop-owned session")
@@ -43,7 +43,7 @@ func main() {
 		return
 	}
 	if *selfTest {
-		checks := map[string]bool{"icon": len(assets.Icon) > 0, "artwork": len(assets.Artwork) > 0, "github": len(assets.GitHub) > 0, "claude": len(assets.Claude) > 0, "codex": len(assets.Codex) > 0, "codexMenu": len(assets.CodexMenu) > 0, "grok": len(assets.Grok) > 0, "antigravity": len(assets.Antigravity) > 0, "workbuddy": len(assets.WorkBuddy) > 0, "workbuddyMenu": len(assets.WorkBuddyMenu) > 0, "licenses": len(assets.ThirdPartyNotices) > 0}
+		checks := map[string]bool{"providers": len(assets.ProviderManifest) > 0, "icon": len(assets.Icon) > 0, "artwork": len(assets.Artwork) > 0, "github": len(assets.GitHub) > 0, "claude": len(assets.Claude) > 0, "codex": len(assets.Codex) > 0, "codexMenu": len(assets.CodexMenu) > 0, "grok": len(assets.Grok) > 0, "antigravity": len(assets.Antigravity) > 0, "workbuddy": len(assets.WorkBuddy) > 0, "workbuddyMenu": len(assets.WorkBuddyMenu) > 0, "licenses": len(assets.ThirdPartyNotices) > 0}
 		ok := true
 		for _, available := range checks {
 			ok = ok && available

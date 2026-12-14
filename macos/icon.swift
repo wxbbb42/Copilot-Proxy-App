@@ -12,9 +12,8 @@ func writeSRGB(_ image: CGImage, to destination: URL) throws {
     try (data as Data).write(to: destination, options: .atomic)
 }
 
-// Keep the established v2.4.3 Dock composition. The source artwork is portrait
-// (currently 804 × 1024), so thumbnailing preserves its proportions: 518 × 660,
-// not a stretched 660 × 660. Build one 1024 master, then use the same sips resize
+// The new square mark includes optical compensation for the established Dock
+// placement. Preserve source proportions and use the same sips resize
 // path as the previous packager for every ICNS representation.
 guard CommandLine.arguments.count == 3,
       let image = NSImage(contentsOfFile: CommandLine.arguments[1]),
@@ -26,17 +25,11 @@ guard CommandLine.arguments.count == 3,
 let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 let canvas = 1024
-let squircle = 824
-let radius = 185
-let art = 660
-let xNudge = -24
-let factor = min(1.0, Double(art) / Double(source.pixelsWide), Double(art) / Double(source.pixelsHigh))
-let width = Int((Double(source.pixelsWide) * factor).rounded())
-let height = Int((Double(source.pixelsHigh) * factor).rounded())
-let x = (canvas - width) / 2 + xNudge
-let top = (canvas - height) / 2
-let bottom = canvas - top - height
-let pad = (canvas - squircle) / 2
+let pad = 100
+let tile = canvas - 2 * pad
+guard source.pixelsWide == tile, source.pixelsHigh == tile else {
+    fatalError("The precomposed Dock tile must be 824 × 824")
+}
 
 // Avoid display-dependent DeviceRGB: the old untagged PNG artwork is sRGB,
 // and Dock assets must keep those colors on every build host and display.
@@ -51,16 +44,9 @@ let context = NSGraphicsContext(cgContext: bitmapContext, flipped: false)
 NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = context
 context.imageInterpolation = .high
-// Pillow's old rounded_rectangle creates a hard-edged 1024 mask. Antialiasing
-// comes from resizing that master, rather than drawing a different mask at
-// each ICNS size.
-context.cgContext.setShouldAntialias(false)
-NSColor.white.setFill()
-NSBezierPath(roundedRect: NSRect(x: pad, y: pad, width: squircle, height: squircle),
-             xRadius: CGFloat(radius), yRadius: CGFloat(radius)).fill()
-context.cgContext.setShouldAntialias(true)
-image.draw(in: NSRect(x: x, y: bottom, width: width, height: height),
-           from: .zero, operation: .sourceOver, fraction: 1)
+// The master already includes its rounded mask, dark ground and optical shift.
+image.draw(in: NSRect(x: pad, y: pad, width: tile, height: tile),
+           from: .zero, operation: .copy, fraction: 1)
 NSGraphicsContext.restoreGraphicsState()
 guard let rendered = bitmapContext.makeImage() else {
     fatalError("Cannot encode icon")

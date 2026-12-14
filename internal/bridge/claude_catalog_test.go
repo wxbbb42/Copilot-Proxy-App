@@ -10,6 +10,9 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 )
 
 func TestClaudeActivationPublishesCapabilitiesBeforeSelectingProfile(t *testing.T) {
@@ -60,7 +63,7 @@ func TestClaudeActivationPublishesCapabilitiesBeforeSelectingProfile(t *testing.
 	// very first CCD process will see after the enable request returns.
 	toggle()
 	initial := checkRows(1)
-	expected := object{"name": claudePickerID(model), "labelOverride": model["name"],
+	expected := object{"name": clauderoutes.ClaudePickerID(model), "labelOverride": model["name"],
 		"behavesAs": "claude-sonnet-5", "maxEffort": "max", "supports1m": true, "prefer1m": true}
 	if !reflect.DeepEqual(initial[0], expected) || requests != 1 {
 		t.Fatalf("initial picker: %v (catalog requests %d)", initial, requests)
@@ -123,7 +126,7 @@ func TestClaudeDesktopEnabledSessionRestoresCompleteProfile(t *testing.T) {
 	if err := os.MkdirAll(dirs[1], 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeJSON(a.path("session.json"), session{Token: "fixture", Claude: true}); err != nil {
+	if err := configfile.WriteJSON(a.path("session.json"), session{Token: "fixture", Claude: true}); err != nil {
 		t.Fatal(err)
 	}
 	a.initialize()
@@ -155,7 +158,7 @@ func TestSignInPreparesClaudeAndGrokEvenIfCodexConfigFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	pref := a.path("codex-native-auth.json")
-	if err := writeAtomic(pref, []byte("invalid")); err != nil {
+	if err := configfile.WriteAtomic(pref, []byte("invalid")); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -198,9 +201,9 @@ func TestClaudeModelDiscoveryReportsWindowAndPromptSeparately(t *testing.T) {
 			caps["limits"] = object{"max_context_window_tokens": tc.total, "max_prompt_tokens": tc.prompt}
 			obj(caps["supports"])["reasoning_effort"] = nil
 			caps["reasoning_effort"] = tc.levels
-			routes := buildClaudeRoutes([]object{model})
+			routes := clauderoutes.BuildRoutes([]object{model})
 			disk := obj(claudeDesktopModels(routes)[0])
-			served := obj(arr(listClaudeRouteModels(routes, true)["data"])[0])
+			served := obj(arr(clauderoutes.ListModels(routes, true)["data"])[0])
 			if disk["name"] != served["id"] || disk["behavesAs"] != tc.template || disk["maxEffort"] != tc.levels[len(tc.levels)-1] ||
 				(disk["prefer1m"] == true) != tc.long || (disk["supports1m"] == true) != tc.long || (served["supports_1m"] == true) != tc.long {
 				t.Fatalf("inconsistent profile and discovery: %v, %v", disk, served)

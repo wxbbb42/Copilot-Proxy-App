@@ -78,7 +78,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 	active = w
 	defer func() { active = nil }()
 	w.fonts()
-	class := windowClass{Procedure: syscall.NewCallback(windowProc), Name: wide("KobashiAppearanceTest")}
+	class := windowClass{Procedure: syscall.NewCallback(windowProc), Name: wide("BifröstAppearanceTest")}
 	class.Size = uint32(unsafe.Sizeof(class))
 	if proc("RegisterClassExW", uintptr(unsafe.Pointer(&class))) == 0 {
 		t.Fatal("could not register isolated UI test class")
@@ -188,7 +188,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 				}
 				value := make([]uint16, 64)
 				proc("GetWindowTextW", w.control(12), uintptr(unsafe.Pointer(&value[0])), uintptr(len(value)))
-				if syscall.UTF16ToString(value) != "Starting Kobashi…" {
+				if syscall.UTF16ToString(value) != "Starting Bifröst…" {
 					t.Fatal("startup lacks its neutral status", syscall.UTF16ToString(value))
 				}
 			}
@@ -264,7 +264,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 	}
 	w.view = "idle"
 	w.render()
-	if got := controlBounds(idConnect); got.Top != 230 || got.Bottom != 272 {
+	if got := controlBounds(idConnect); got.Top != 266 || got.Bottom != 308 {
 		t.Fatal("idle connect button retained old tall-window position", got)
 	}
 	w.view = "token"
@@ -304,8 +304,8 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 		}
 	}
 	for _, row := range dashboardBridges {
-		if strings.Contains(row.name, "Bridge") {
-			t.Fatalf("visible provider name restored Bridge suffix: %q", row.name)
+		if strings.Contains(row.Name, "Bridge") {
+			t.Fatalf("visible provider name restored Bridge suffix: %q", row.Name)
 		}
 	}
 	for id, want := range map[int]string{idClaude: "Claude, Active", idCodex: "Codex, Paused", idGrok: "Grok, Paused", idAntigravity: "Antigravity, Paused", idWorkBuddy: "WorkBuddy, Paused"} {
@@ -454,7 +454,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 			t.Fatal("author removal changed the native accessible label or signed-in identity", id)
 		}
 	}
-	if got := aboutText("3.0.0-beta.1", "2026-12-09"); !strings.Contains(got, "Kobashi v3.0.0-beta.1") || !strings.Contains(got, "Released 2026-12-09") || !strings.Contains(got, "xjin6") {
+	if got := aboutText("3.0.0-beta.1", "2026-12-09"); !strings.Contains(got, "Bifröst v3.0.0-beta.1") || !strings.Contains(got, "Released 2026-12-09") || !strings.Contains(got, "xjin6") {
 		t.Fatal("About text lost version, date, or developer", got)
 	}
 }

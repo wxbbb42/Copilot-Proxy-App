@@ -15,6 +15,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -123,7 +127,7 @@ func TestStartupReadyPublishesLocalSessionBeforeSlowConfiguration(t *testing.T) 
 			return a.ctx.Err()
 		}
 	}
-	if err := writeJSON(a.path("session.json"), session{Token: "synthetic-saved", Username: "saved-user", Method: "token"}); err != nil {
+	if err := configfile.WriteJSON(a.path("session.json"), session{Token: "synthetic-saved", Username: "saved-user", Method: "token"}); err != nil {
 		t.Fatal(err)
 	}
 	a.actions.Lock()
@@ -200,7 +204,7 @@ func TestMissingOrInvalidSessionEndsStartupReadiness(t *testing.T) {
 				return nil, errors.New("unexpected network")
 			})
 			if tc.contents != "" {
-				if err := writeAtomic(a.path("session.json"), []byte(tc.contents)); err != nil {
+				if err := configfile.WriteAtomic(a.path("session.json"), []byte(tc.contents)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -245,7 +249,7 @@ func TestReadyDoesNotWaitForModelValidation(t *testing.T) {
 			return nil, ctx.Err()
 		}
 	}
-	if err := writeJSON(a.path("session.json"), session{Token: "synthetic-account", Username: "restored", Codex: true, Grok: false, Method: "device"}); err != nil {
+	if err := configfile.WriteJSON(a.path("session.json"), session{Token: "synthetic-account", Username: "restored", Codex: true, Grok: false, Method: "device"}); err != nil {
 		t.Fatal(err)
 	}
 	a.stateReady = false
@@ -419,7 +423,7 @@ func TestLoginUsesSupportedGitHubAPIVersion(t *testing.T) {
 			if state := a.snapshot(); state.Token != "candidate" || state.Username != "valid-user" || state.Method != method {
 				t.Fatal("successful login did not persist the account", state.Username, state.Method)
 			}
-			if headers("copilot-bearer").Get("X-GitHub-Api-Version") != "2025-10-01" {
+			if copilot.Headers("copilot-bearer").Get("X-GitHub-Api-Version") != "2025-10-01" {
 				t.Fatal("GitHub API version changed the Copilot inference contract")
 			}
 		})
@@ -554,8 +558,8 @@ func TestCodexEncryptedAgentFailurePreservesRequest(t *testing.T) {
 	}
 	count := 0
 	stream := w.Body.String()
-	if err := readSSE(strings.NewReader(stream), func(e sseEvent) error {
-		event, _ := e.data()
+	if err := sse.Read(strings.NewReader(stream), func(e sse.Event) error {
+		event, _ := e.Data()
 		if event["type"] == "response.failed" {
 			count++
 			if nested(event, "response", "error") != nil {
@@ -577,13 +581,13 @@ func TestSurgicalConfigAndClaudeRestorePreserveUserEdits(t *testing.T) {
 	a := testApp(t, nil)
 	base := "model_provider = \"openai\"\nnotify = [\"original\"]\n\n[plugins.custom]\nenabled = true\n"
 	live := injectConfig(base, 18921, a.path("codex-model-catalog.json")) + "\n[mcp_servers.user]\ncommand = \"new\"\n"
-	if err := writeAtomic(filepath.Join(a.options.CodexHome, "config.toml"), []byte(live)); err != nil {
+	if err := configfile.WriteAtomic(filepath.Join(a.options.CodexHome, "config.toml"), []byte(live)); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeAtomic(filepath.Join(a.options.CodexHome, "config.toml.bak"), []byte(base)); err != nil {
+	if err := configfile.WriteAtomic(filepath.Join(a.options.CodexHome, "config.toml.bak"), []byte(base)); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeJSON(filepath.Join(a.options.CodexHome, "auth.json"), object{"OPENAI_API_KEY": "user-new-key"}); err != nil {
+	if err := configfile.WriteJSON(filepath.Join(a.options.CodexHome, "auth.json"), object{"OPENAI_API_KEY": "user-new-key"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.restoreCodex(); err != nil {
@@ -598,7 +602,7 @@ func TestSurgicalConfigAndClaudeRestorePreserveUserEdits(t *testing.T) {
 		t.Fatal("user auth was replaced")
 	}
 	path := filepath.Join(a.options.Home, ".claude", "settings.json")
-	if err := writeJSON(path, object{"theme": "old", "env": object{"CUSTOM": "kept", "ANTHROPIC_MODEL": "old-model"}}); err != nil {
+	if err := configfile.WriteJSON(path, object{"theme": "old", "env": object{"CUSTOM": "kept", "ANTHROPIC_MODEL": "old-model"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.injectClaude(); err != nil {
@@ -607,7 +611,7 @@ func TestSurgicalConfigAndClaudeRestorePreserveUserEdits(t *testing.T) {
 	current, _, _ := readSettingsObject(path)
 	current["theme"] = "user-edited"
 	obj(current["env"])["EXTRA"] = "new"
-	_ = writeJSON(path, current)
+	_ = configfile.WriteJSON(path, current)
 	if err := a.restoreClaude(); err != nil {
 		t.Fatal(err)
 	}

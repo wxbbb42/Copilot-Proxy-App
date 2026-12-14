@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/sse"
 )
 
 const defaultClaude = "claude-sonnet-4.6"
@@ -380,7 +383,7 @@ func mapClaude(requested string, raw []object) string {
 			}
 		}
 	}
-	sort.SliceStable(candidates, func(i, j int) bool { return modelLess(candidates[i], candidates[j]) })
+	sort.SliceStable(candidates, func(i, j int) bool { return catalog.Less(candidates[i], candidates[j]) })
 	if len(candidates) > 0 {
 		return candidates[0]
 	}
@@ -430,13 +433,13 @@ func translateStream(r io.Reader, w http.ResponseWriter, model string, estimate 
 		thinking = -1
 		return err
 	}
-	err := readSSE(r, func(e sseEvent) error {
-		for _, line := range e.lines {
+	err := sse.Read(r, func(e sse.Event) error {
+		for _, line := range e.Lines {
 			if strings.HasPrefix(line, "data:") && strings.TrimSpace(strings.TrimPrefix(line, "data:")) == "[DONE]" {
 				finished = true
 			}
 		}
-		v, _ := e.data()
+		v, _ := e.Data()
 		if v == nil {
 			return nil
 		}

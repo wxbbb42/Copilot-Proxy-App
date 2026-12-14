@@ -15,6 +15,10 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
+	catalog "github.com/wxbbb42/Copilot-Proxy-App/internal/models"
+	clauderoutes "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 )
 
 const claudeModelCache = "claude-desktop-models.json"
@@ -24,7 +28,7 @@ var claudeProfileKeys = []string{"inferenceGatewayBaseUrl", "inferenceGatewayAut
 var claudeDesktopMu sync.Mutex
 
 func readDesktopObject(path string) (object, error) {
-	data, err := readOptional(path)
+	data, err := configfile.ReadOptional(path)
 	if err != nil || data == nil {
 		return nil, err
 	}
@@ -39,7 +43,7 @@ func writeDesktopObject(path string, value object) error {
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
 	}
-	if err := writeJSON(path, value); err != nil {
+	if err := configfile.WriteJSON(path, value); err != nil {
 		return err
 	}
 	return os.Chmod(path, mode)
@@ -47,7 +51,7 @@ func writeDesktopObject(path string, value object) error {
 func writeDesktopChange(path string, before, after object, removeEmpty bool) error {
 	if removeEmpty && len(after) == 0 {
 		if before != nil {
-			return removeOptional(path)
+			return configfile.RemoveOptional(path)
 		}
 		return nil
 	}
@@ -189,7 +193,7 @@ func readDesktopMeta(path string) (object, error) {
 	}
 	return meta, nil
 }
-func claudeDesktopModels(routes []claudeRoute) []any {
+func claudeDesktopModels(routes []clauderoutes.Route) []any {
 	out := []any{}
 	for _, r := range routes {
 		entry := object{"name": r.ID}
@@ -298,7 +302,7 @@ func (a *App) restoreClaudeDesktopLocked() error {
 				if saved == nil {
 					continue
 				}
-				if entry["name"] == "Kobashi" {
+				if entry["name"] == "Kobashi" || entry["name"] == "Bifröst" {
 					entry = restoredKeys(entry, []string{"name"}, saved)
 				}
 				entries = append(entries, entry)
@@ -318,7 +322,7 @@ func (a *App) restoreClaudeDesktopLocked() error {
 			return err
 		}
 	}
-	return removeOptional(journal)
+	return configfile.RemoveOptional(journal)
 }
 func (a *App) prepareClaudeDesktop(ctx context.Context, refresh bool) error {
 	// The selected profile is snapshotted at Desktop startup. Discover before
@@ -334,7 +338,7 @@ func (a *App) prepareClaudeDesktop(ctx context.Context, refresh bool) error {
 		}
 		return a.applyClaudeDesktop(nil, false)
 	}
-	return a.applyClaudeDesktop(buildClaudeRoutes(raw), refresh)
+	return a.applyClaudeDesktop(clauderoutes.BuildRoutes(raw), refresh)
 }
 
 // The launcher owns the action lock. Only prepare the Kobashi picker if the
@@ -356,7 +360,7 @@ func (a *App) refreshClaudeBeforeOpen(ctx context.Context) error {
 // Configuration changes share the application's action lock with disable,
 // disconnect and reconnect, so an old request cannot republish stale models
 // after a new account or profile has been selected.
-func (a *App) publishClaudeRoutes(routes []claudeRoute, valid func() bool) {
+func (a *App) publishClaudeRoutes(routes []clauderoutes.Route, valid func() bool) {
 	a.actions.Lock()
 	defer a.actions.Unlock()
 	if !valid() {
@@ -366,12 +370,12 @@ func (a *App) publishClaudeRoutes(routes []claudeRoute, valid func() bool) {
 		a.report(err)
 	}
 }
-func (a *App) applyClaudeDesktop(routes []claudeRoute, refresh bool) error {
+func (a *App) applyClaudeDesktop(routes []clauderoutes.Route, refresh bool) error {
 	claudeDesktopMu.Lock()
 	defer claudeDesktopMu.Unlock()
 	return a.applyClaudeDesktopLocked(routes, refresh)
 }
-func (a *App) applyClaudeDesktopLocked(routes []claudeRoute, refresh bool) error {
+func (a *App) applyClaudeDesktopLocked(routes []clauderoutes.Route, refresh bool) error {
 	journal := a.path("claude-desktop-state.json")
 	state, err := readDesktopObject(journal)
 	if err != nil {
@@ -480,16 +484,16 @@ func (a *App) applyClaudeDesktopLocked(routes []claudeRoute, refresh bool) error
 			delete(nextProfile, "inferenceModels")
 		}
 		if account != "" {
-			snapshot = object{"account": digest(account), "models": list}
+			snapshot = object{"account": catalog.Digest(account), "models": list}
 		}
-	} else if account != "" && cached["account"] == digest(account) {
+	} else if account != "" && cached["account"] == catalog.Digest(account) {
 		delete(nextProfile, "inferenceModels")
 		// Copy only Kobashi's stable presentation fields while offline.
 		// The live gateway still resolves all inference against its raw catalog.
 		var rows []any
 		for _, item := range arr(cached["models"]) {
 			row := obj(item)
-			if !claudeRoleID.MatchString(str(row["name"])) {
+			if !clauderoutes.ClaudeRoleID.MatchString(str(row["name"])) {
 				continue
 			}
 			rows = append(rows, picked(row, []string{"name", "labelOverride", "supports1m", "prefer1m", "behavesAs", "maxEffort"}))
@@ -523,12 +527,12 @@ func (a *App) applyClaudeDesktopLocked(routes []claudeRoute, refresh bool) error
 		if entry["id"] == claudeProfileID {
 			own = entry
 			entry = copyObject(entry)
-			entry["name"] = "Kobashi"
+			entry["name"] = "Bifröst"
 		}
 		updated = append(updated, entry)
 	}
 	if own == nil {
-		updated = append(updated, object{"id": claudeProfileID, "name": "Kobashi"})
+		updated = append(updated, object{"id": claudeProfileID, "name": "Bifröst"})
 	}
 	if state == nil {
 		savedConfigs := []any{}

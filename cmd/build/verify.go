@@ -20,13 +20,17 @@ import (
 	"unicode/utf16"
 )
 
-func sourceSnapshot(root string) (map[string]string, error) {
-	snapshot := map[string]string{}
+func buildInputs(root string) []string {
 	entries := []string{"go.mod", "package.json", "cmd", "internal", "macos", "assets"}
 	if _, err := os.Stat(filepath.Join(root, "go.sum")); err == nil {
 		entries = append(entries, "go.sum")
 	}
-	for _, entry := range entries {
+	return entries
+}
+
+func sourceSnapshot(root string) (map[string]string, error) {
+	snapshot := map[string]string{}
+	for _, entry := range buildInputs(root) {
 		err := filepath.WalkDir(filepath.Join(root, entry), func(path string, info os.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -109,7 +113,7 @@ func verifyMac(workspace string, env []string, app, version string, selected []s
 		}{filepath.Join(app, "Contents", "Resources", "bin", spec.binary), macho.CpuArm64, spec.goArch})
 		expected[macho.CpuArm64] = true
 	}
-	launcher := filepath.Join(app, "Contents", "MacOS", "kobashi")
+	launcher := filepath.Join(app, "Contents", "MacOS", "bifrost")
 	architectures, err := machoArchitectures(launcher)
 	if err != nil {
 		return err
@@ -135,7 +139,7 @@ func verifyMac(workspace string, env []string, app, version string, selected []s
 			return fmt.Errorf("wrong architecture: %s", entry.path)
 		}
 		info, err := buildinfo.ReadFile(entry.path)
-		if err != nil || info.Path != "github.com/xjin6/kobashi/cmd/kobashi" {
+		if err != nil || info.Path != "github.com/wxbbb42/Copilot-Proxy-App/cmd/bifrost" {
 			return fmt.Errorf("missing Go native core identity: %s (%v)", entry.path, err)
 		}
 	}
@@ -233,7 +237,7 @@ func verifyWindows(path, version string) error {
 	if err != nil {
 		return err
 	}
-	if info.Path != "github.com/xjin6/kobashi/cmd/kobashi" || !strings.HasPrefix(info.GoVersion, "go1.") {
+	if info.Path != "github.com/wxbbb42/Copilot-Proxy-App/cmd/bifrost" || !strings.HasPrefix(info.GoVersion, "go1.") {
 		return errors.New("Windows release is not the native Go core")
 	}
 	return nil
@@ -249,7 +253,7 @@ func recordBuild(source, destination string, plan releasePlan, version string, i
 	if err != nil {
 		return err
 	}
-	value := map[string]any{"product": "Kobashi", "version": version, "target": plan.Target, "architecture": plan.Architecture, "architectures": plan.Architectures, "createdUTC": created.Format(time.RFC3339), "file": plan.Filename, "bytes": info.Size(), "sha256": sum, "sources": sources, "sourceUnchangedDuringBuild": true, "native": true, "runtime": "go", "host": runtime.GOOS + "/" + runtime.GOARCH, "runtimeSelfTest": plan.canSelfTest(runtime.GOOS, runtime.GOARCH), "released": false}
+	value := map[string]any{"product": "Bifröst", "version": version, "target": plan.Target, "architecture": plan.Architecture, "architectures": plan.Architectures, "createdUTC": created.Format(time.RFC3339), "file": plan.Filename, "bytes": info.Size(), "sha256": sum, "sources": sources, "sourceUnchangedDuringBuild": true, "native": true, "runtime": "go", "host": runtime.GOOS + "/" + runtime.GOARCH, "runtimeSelfTest": plan.canSelfTest(runtime.GOOS, runtime.GOARCH), "released": false}
 	value["buildDate"] = buildDateStamp(created)
 	if installedBytes <= 0 {
 		installedBytes = info.Size()

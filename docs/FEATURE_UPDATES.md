@@ -532,6 +532,13 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
 
 ## 更新记录
 
+### 2026-12-14 · 3.2.0 启动页背景取整
+
+- **KB-009。** Windows 原生测试发现浅色启动图边角的 RGB 各低一级。
+  `scripts/brand.py` 改用就近取整并重建两端共用的 `assets/portal-*.png`。
+  保留原生像素检查，在 `internal/desktop/dashboard_visual_test.go` 增加明暗两版回归测试。
+  本地验证采样色与主题一致。TokenX 可对照导出精度。此修复随 3.2.0 生效。
+
 ### 2026-12-14 · Bifröst 3.2.0 发布准备
 
 - **KB-009、KB-010。** 将开发版升级为 3.2.0，更新 `package.json`、README 及[发行说明](releases/3.2.0.md)。

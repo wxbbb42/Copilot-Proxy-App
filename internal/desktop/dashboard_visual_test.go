@@ -1,9 +1,14 @@
 package desktop
 
 import (
+	"bytes"
 	"image"
+	"image/color"
+	"image/png"
 	"math"
 	"testing"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/assets"
 )
 
 func TestVisualGeometryUsesCompactConnectedFlow(t *testing.T) {
@@ -58,5 +63,20 @@ func TestBusyOpacityCompositesOnlyTheControlGroup(t *testing.T) {
 	}
 	if visualRGB(im.NRGBAAt(5, 22)) != 0x20252c {
 		t.Fatal("busy opacity dimmed the surrounding card")
+	}
+}
+
+// Both native shells place the 2x portal artwork at the origin during startup.
+// Its outer corner must blend into the solid background even after PNG quantization.
+func TestPortalBackgroundMatchesTheme(t *testing.T) {
+	for dark, data := range map[bool][]byte{true: assets.PortalDark, false: assets.PortalLight} {
+		im, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := visualNRGBA(dashboardTheme(dark).Base, 1)
+		if got := color.NRGBAModel.Convert(im.At(11, 11)); got != want {
+			t.Errorf("dark=%t: portal corner %v, want %v", dark, got, want)
+		}
 	}
 }

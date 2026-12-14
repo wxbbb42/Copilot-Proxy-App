@@ -68,7 +68,7 @@ def light(dark):
         # Keep a luminous core on ivory instead of inverting it with the rays.
         core = np.clip(np.exp(-r*r/110) + .75*flare, 0, 1)[..., None]
         result = result*(1-core) + np.array([255,253,233])*core
-    return Image.fromarray(np.uint8(np.clip(result,0,255)))
+    return Image.fromarray(np.uint8(np.clip(np.rint(result),0,255)))
 
 
 def corona():

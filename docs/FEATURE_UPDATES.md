@@ -528,6 +528,31 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
 
 ## 更新记录
 
+### 2026-12-13 · v3.1.3：macOS 统一透明标题栏（`.fullSizeContentView`）修复顶部悬浮标题栏
+
+- **涉及 KB-009、KB-010；真实触发。** macOS 原生窗口此前使用
+  `[.titled, .closable, .miniaturizable]` 而不含 `.fullSizeContentView`，且
+  `syncMaterial()` 在开启半透明材质时把 `window.isOpaque = false`、`window.backgroundColor = .clear`。
+  由于 `NSVisualEffectView` 与背景仅覆盖 `contentView`，上方 28pt 原生标题栏失去背景填充，
+  导致红黄绿按钮和重复的“Kobashi”标题浮在尖角顶边上方。
+- **源码改动。**
+  - macOS（`macos/main.swift`、`macos/tests/lifecycle.swift`）：窗口启用
+    `.fullSizeContentView`、`titlebarAppearsTransparent = true`、`titleVisibility = .hidden`
+    与 `isMovableByWindowBackground = true`，窗口内容区扩展为 `400×484`（28pt 标题栏 +
+    456pt 仪表板）。`materialView` 与新增 `ShellBackgroundView` 覆盖完整 `400×484` 圆角窗口，
+    `dashboardView` 保持 `400×456` 并位于标题栏下方（保留全部既有控件坐标与 31pt 底部留白）。
+  - Windows（`internal/desktop/windows.go`）：已通过源码核对确认使用标准 Win32 原生标题栏，
+    无此透明标题栏背景缺失问题，无需改动源码。
+- **验证与构建状态。**
+  - macOS Apple Silicon：已在当前 macOS 主机通过 `go vet ./...`、`go test -race ./...`、
+    `go run ./cmd/build -test-mac`（全部四套隔离 Cocoa 测试）及
+    `go run ./cmd/build -target darwin` 打包校验（签名、arm64 架构、`--self-test`），
+    生成本地测试包 `dist/Kobashi-macOS.zip`；浅色/深色 `NSThemeFrame` 预览确认标题栏无接缝。
+  - Windows x64：本次仅做源码核对确认无该缺陷，尚未在本机交叉编译新的 `dist/Kobashi.exe`
+    或做同步双端发布。
+- **TokenX 对齐。** 如 macOS 窗口启用 `window.isOpaque = false` 与 `.clear` 背景搭配
+  `NSVisualEffectView`，需同时开启 `.fullSizeContentView` 并将材质与背景延伸至标题栏区域。
+
 ### 2026-12-09 · v3.1.2：紧凑五平台 UI、双 WorkBuddy 与 Windows Grok Build 正式发布
 
 - **涉及 KB-007、KB-008、KB-009、KB-010、KB-015。** `v3.1.2` tag 指向

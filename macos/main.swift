@@ -1,6 +1,9 @@
 import Cocoa
 
 let UI_PORT = 18922
+let DASHBOARD_HEIGHT: CGFloat = 456
+let TITLEBAR_HEIGHT: CGFloat = 28
+let WINDOW_HEIGHT: CGFloat = DASHBOARD_HEIGHT + TITLEBAR_HEIGHT
 
 struct NativeColors {
     let background, text, muted, panel, border, button, hover, input: NSColor
@@ -50,7 +53,7 @@ enum NativeBackground {
     static var cache: [Bool:NSImage] = [:]
     static func image(dark: Bool) -> NSImage {
         if let image=cache[dark] {return image}
-        let w=400,h=456
+        let w=400,h=Int(WINDOW_HEIGHT)
         let base: UInt32=dark ? 0x0a0c10 : 0xf0f4f0
         let layers: [(Double,Double,Double,Double,UInt32)] = dark
           ? [(0.5,0.8,0.5,0.12,0x8867ff),(0.8,0.2,0.5,0.12,0x3fb950),(0.2,0.5,0.6,0.15,0x58a6ff)]
@@ -285,13 +288,21 @@ final class DecorationView: NSView {
     }
 }
 
+final class ShellBackgroundView: NSView {
+    weak var owner: AppDelegate?
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func draw(_ dirtyRect: NSRect) {
+        let shellOpacity: CGFloat = owner?.materialIsActive == true ? (NativeColors.dark ? 0.88 : 0.86) : 1
+        NativeBackground.image(dark: NativeColors.dark).draw(in: bounds, from: .zero, operation: .sourceOver, fraction: shellOpacity, respectFlipped: true, hints: nil)
+    }
+}
+
 final class FlippedView: NSView {
     weak var owner: AppDelegate?
     override var isFlipped: Bool { true }
     override func draw(_ dirtyRect: NSRect) {
         let c = NativeColors.current
-        let shellOpacity:CGFloat = owner?.materialIsActive == true ? (NativeColors.dark ? 0.88:0.86):1
-        NativeBackground.image(dark:NativeColors.dark).draw(in:bounds,from:.zero,operation:.sourceOver,fraction:shellOpacity,respectFlipped:true,hints:nil)
         let ctx=NSGraphicsContext.current!.cgContext,mark=CGMutablePath()
         mark.move(to:CGPoint(x:35.875,y:34));mark.addLine(to:CGPoint(x:48.125,y:25.25))
         mark.move(to:CGPoint(x:35.875,y:34));mark.addLine(to:CGPoint(x:48.125,y:42.75))
@@ -580,6 +591,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
     var window: NSWindow!
     var dashboardView: FlippedView!
     var materialView: NSVisualEffectView!
+    var shellBackgroundView: ShellBackgroundView!
     var materialIsActive = false
     var forcedReduceTransparency: Bool?
     var forcedIncreaseContrast: Bool?
@@ -737,6 +749,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
         materialView?.state = enabled ? .active:.inactive
         window.isOpaque = !enabled
         window.backgroundColor = enabled ? .clear:NativeColors.current.background
+        shellBackgroundView?.needsDisplay=true
         dashboardView?.needsDisplay=true
         controls["connectedDecoration"]?.needsDisplay=true
         controls["deviceDecoration"]?.needsDisplay=true
@@ -964,13 +977,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
             }
             artwork[name] = image
         }
-        window = NSWindow(contentRect: NSRect(x:0,y:0,width:400,height:456),
-                          styleMask: [.titled, .closable, .miniaturizable],
+        window = NSWindow(contentRect: NSRect(x:0,y:0,width:400,height:WINDOW_HEIGHT),
+                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
         window.title = "Kobashi"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
         window.delegate = self
         window.isReleasedWhenClosed = false
-        let root=NSView(frame:NSRect(x:0,y:0,width:400,height:456))
+        let root=NSView(frame:NSRect(x:0,y:0,width:400,height:WINDOW_HEIGHT))
         window.contentView=root
         materialView=NSVisualEffectView(frame:root.bounds)
         materialView.autoresizingMask=[.width,.height]
@@ -978,9 +994,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
         materialView.blendingMode = .behindWindow
         materialView.state = .active
         root.addSubview(materialView)
-        dashboardView=FlippedView(frame:root.bounds)
+        shellBackgroundView=ShellBackgroundView(frame:root.bounds)
+        shellBackgroundView.owner=self
+        shellBackgroundView.autoresizingMask=[.width,.height]
+        root.addSubview(shellBackgroundView)
+        dashboardView=FlippedView(frame:NSRect(x:0,y:0,width:400,height:DASHBOARD_HEIGHT))
         dashboardView.owner=self
-        dashboardView.autoresizingMask=[.width,.height]
         root.addSubview(dashboardView)
         for kind in ["connected","device"] {
             let decoration=DecorationView();decoration.owner=self;decoration.kind=kind
@@ -1445,6 +1464,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
         updateStatusMenu()
         window.defaultButtonCell = (controls[currentView == "token" ? "login" : "connect"] as? NSButton)?.cell as? NSButtonCell
         if !["idle", "token"].contains(currentView) { window.defaultButtonCell = nil }
+        shellBackgroundView?.needsDisplay=true
         dashboardView?.needsDisplay=true
         dither.active = startupState == .ready && !terminating && ["codexEnabled", "claudeEnabled", "grokEnabled", "antigravityEnabled", "workbuddyEnabled"].contains { status[$0] as? Bool == true }
         dither.spinner=currentView == "device"

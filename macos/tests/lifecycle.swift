@@ -78,8 +78,16 @@ check(subject.currentView=="starting" && subject.controls["connect"]?.isHidden==
 subject.startupState = .ready
 subject.currentView="idle"
 subject.render()
-check(subject.window.contentView?.bounds.size == NSSize(width:400,height:456),
-      "The compact window has a fixed 400 by 456 content area")
+check(subject.window.styleMask.contains(.fullSizeContentView) &&
+      subject.window.titlebarAppearsTransparent &&
+      subject.window.titleVisibility == .hidden &&
+      subject.window.isMovableByWindowBackground,
+      "The macOS window uses a unified transparent full-size titlebar")
+check(subject.window.contentView?.bounds.size == NSSize(width:400,height:484) &&
+      subject.dashboardView.bounds.size == NSSize(width:400,height:456) &&
+      subject.materialView.frame == subject.window.contentView?.bounds &&
+      subject.shellBackgroundView.frame == subject.window.contentView?.bounds,
+      "The translucent material and shell background cover the full 400 by 484 window including the titlebar")
 check(!subject.window.styleMask.contains(.resizable), "The window cannot be resized")
 check(subject.statusItem?.button?.title.isEmpty == true &&
       subject.statusItem?.button?.image?.isTemplate == true,
@@ -238,7 +246,7 @@ check(subject.controls["claude"]?.frame == NSRect(x:32,y:165,width:336,height:52
       subject.controls["workbuddy"]?.frame == NSRect(x:32,y:373,width:336,height:52),
       "Five platforms occupy one continuous panel of 52-point rows")
 check(subject.controls["workbuddy"]?.frame.maxY == 425 &&
-      (subject.window.contentView?.bounds.height ?? 0)-425 == 31,
+      subject.dashboardView.bounds.height-425 == 31,
       "The five-row panel keeps the intended 31-point bottom breathing room")
 for name in ["claude","codex","grok","antigravity","workbuddy"] {
     let title=(subject.controls[name] as? NSButton)?.title ?? ""
@@ -288,7 +296,8 @@ check(subject.controls["usageLabel"]?.isHidden == true && subject.controls["usag
 for appearance in ["light", "dark"] {
     subject.status["appearance"] = appearance
     subject.render()
-    check(subject.window.contentView?.bounds.size == NSSize(width:400,height:456),
+    check(subject.window.contentView?.bounds.size == NSSize(width:400,height:484) &&
+          subject.dashboardView.bounds.size == NSSize(width:400,height:456),
           "The \(appearance) appearance keeps the original fixed dimensions")
 }
 subject.status["username"] = "xjin6"

@@ -16,7 +16,7 @@ import (
 )
 
 func loadNativeCatalog(ctx context.Context, home string) ([]object, error) {
-	scratch, err := os.MkdirTemp("", "kobashi-codex-catalog-")
+	scratch, err := os.MkdirTemp("", "bifrost-codex-catalog-")
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +111,7 @@ func buildCatalog(bundled, models []object) object {
 		if name == "" {
 			name = id
 		}
-		verified := obj(model["kobashi_verified"])
+		verified := obj(model[codexmodel.VerifiedField])
 		template := obj(verified["native"])
 		exact := template != nil
 		if _, has := verified["native"]; !has {
@@ -160,7 +160,7 @@ func buildCatalog(bundled, models []object) object {
 		record["service_tiers"] = []any{}
 		record["additional_speed_tiers"] = []any{}
 		delete(record, "default_service_tier")
-		if fast := codexmodel.FindFastModel(id, live); fast != nil && fast["id"] != id && verified != nil && obj(fast["kobashi_verified"]) != nil {
+		if fast := codexmodel.FindFastModel(id, live); fast != nil && fast["id"] != id && verified != nil && obj(fast[codexmodel.VerifiedField]) != nil {
 			record["additional_speed_tiers"] = []any{"fast"}
 			record["service_tiers"] = []any{object{"id": "priority", "name": "Fast", "description": "Fast responses through GitHub Copilot"}}
 		}

@@ -136,7 +136,7 @@ def main():
     if not all(entry["color_profile"]["kind"] == "PNG sRGB" for entry in report["icns_profiles"]["native"].values() if entry["format"] == "PNG"):
         raise ValueError("A PNG representation inside the native ICNS lost its explicit sRGB tag")
     report["icns_roundtrip"] = {}
-    with tempfile.TemporaryDirectory(prefix="kobashi-icon-icns-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="bifrost-icon-icns-") as temporary:
         reference_roundtrip, native_roundtrip = Path(temporary) / "reference.iconset", Path(temporary) / "native.iconset"
         for icns, iconset in ((reference_icns, reference_roundtrip), (native_icns, native_roundtrip)):
             subprocess.run(["/usr/bin/iconutil", "-c", "iconset", str(icns), "-o", str(iconset)], check=True)

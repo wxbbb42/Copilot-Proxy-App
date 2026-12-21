@@ -62,7 +62,7 @@ func encodeWorkBuddyChatEnvelope(model, opaque string, signatures map[string]str
 	if opaque == "" && len(signatures) == 0 {
 		return ""
 	}
-	payload := workbuddyChatEnvelope{Kobashi: workbuddyChatEnvelopeVersion, Model: model, Opaque: opaque, Signatures: signatures}
+	payload := workbuddyChatEnvelope{Version: workbuddyChatEnvelopeVersion, Model: model, Opaque: opaque, Signatures: signatures}
 	return base64.StdEncoding.EncodeToString(jsonBytes(payload))
 }
 
@@ -75,7 +75,7 @@ func decodeWorkBuddyChatEnvelope(value, model string) (workbuddyChatEnvelope, bo
 		return workbuddyChatEnvelope{}, false
 	}
 	var payload workbuddyChatEnvelope
-	if json.Unmarshal(data, &payload) != nil || payload.Kobashi != workbuddyChatEnvelopeVersion || payload.Model != model {
+	if json.Unmarshal(data, &payload) != nil || payload.Version != workbuddyChatEnvelopeVersion || payload.Model != model {
 		return workbuddyChatEnvelope{}, false
 	}
 	return payload, true

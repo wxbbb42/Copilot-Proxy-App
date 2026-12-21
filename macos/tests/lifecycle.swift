@@ -33,19 +33,19 @@ subject.setUpMainMenu()
 let aboutItem = NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "About Bifröst")
 check(aboutItem?.target === subject && aboutItem?.action == #selector(AppDelegate.showAbout),
       "The About menu opens the version-aware standard panel")
-let sampleBundle = ["KobashiVersion":"3.0.0-beta.3","CFBundleShortVersionString":"3.0.0","CFBundleVersion":"3.0.0","KobashiBuildDate":"2026-12-09"]
+let sampleBundle = ["BifrostVersion":"3.0.0-beta.3","CFBundleShortVersionString":"3.0.0","CFBundleVersion":"3.0.0","BifrostBuildDate":"2026-12-09"]
 let startingAbout = subject.aboutPanelOptions(bundleInfo: sampleBundle)
 check(startingAbout[.applicationVersion] as? String == "3.0.0-beta.3" &&
       startingAbout[.version] as? String == "" &&
-      (startingAbout[.credits] as? NSAttributedString)?.string == "Based on Kobashi by xjin6 · 2026-12-09",
+      (startingAbout[.credits] as? NSAttributedString)?.string == "Original work by xjin6 · 2026-12-09",
       "About shows the full release version and developer outside the main window")
 subject.status["version"] = "3.0.0-beta.3"
-check((subject.aboutPanelOptions(bundleInfo: sampleBundle)[.credits] as? NSAttributedString)?.string == "Based on Kobashi by xjin6 · 2026-12-09",
+check((subject.aboutPanelOptions(bundleInfo: sampleBundle)[.credits] as? NSAttributedString)?.string == "Original work by xjin6 · 2026-12-09",
       "About omits a duplicate matching core version")
 subject.status["version"] = "2.4.3"
 let mismatchAbout = subject.aboutPanelOptions(bundleInfo: sampleBundle)
 check(mismatchAbout[.applicationVersion] as? String == "3.0.0-beta.3" &&
-      (mismatchAbout[.credits] as? NSAttributedString)?.string == "Based on Kobashi by xjin6 · 2026-12-09 · Core 2.4.3",
+      (mismatchAbout[.credits] as? NSAttributedString)?.string == "Original work by xjin6 · 2026-12-09 · Core 2.4.3",
       "About identifies a different running core separately")
 subject.status.removeValue(forKey: "version")
 let service = Process()
@@ -413,7 +413,7 @@ for key in ["claude","claudeLaunch","disconnect"] {
 }
 subject.tokenInvalid=false;subject.notice=""
 
-if let directory = ProcessInfo.processInfo.environment["KOBASHI_UI_SNAPSHOT_DIR"] {
+if let directory = ProcessInfo.processInfo.environment["BIFROST_UI_SNAPSHOT_DIR"] ?? ProcessInfo.processInfo.environment["KOBASHI_UI_SNAPSHOT_DIR"] {
     try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
     for theme in ["light", "dark"] {
         for view in ["idle", "token", "device", "connected"] {

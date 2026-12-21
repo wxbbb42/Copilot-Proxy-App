@@ -21,6 +21,8 @@ type modelEntry struct {
 	Signature   string `json:"signature"`
 }
 type modelRecord struct {
+	// A failed or cancelled recheck must not bless the new capability signature.
+	Validated      string      `json:"validated,omitempty"`
 	ID             string      `json:"id"`
 	Signature      string      `json:"signature"`
 	State          string      `json:"state"`
@@ -39,6 +41,8 @@ type modelCache struct {
 	Latest  []modelEntry   `json:"latest"`
 }
 type modelRegistry struct {
+	catalogErr                     error
+	roundDone                      chan struct{}
 	mu                             sync.Mutex
 	wg                             sync.WaitGroup
 	app                            *App
@@ -71,6 +75,9 @@ func (m *modelRegistry) setAccount(identity string) {
 		m.roundCancel()
 	}
 	m.account = account
+	m.bundled = nil
+	m.catalogErr = nil
+	m.roundDone = nil
 	m.generation++
 	m.latest = map[string]modelEntry{}
 	m.records = map[string]*modelRecord{}
@@ -103,6 +110,10 @@ func (m *modelRegistry) setAccount(identity string) {
 			for _, entry := range cache.Latest {
 				r := m.records[str(entry.Model["id"])]
 				if eligible[str(entry.Model["id"])] && r != nil && r.Signature == entry.Signature {
+					// v3.2 recorded successful validation before Validated was added.
+					if r.Validated == "" && r.State == "verified" && r.Reason == nil && r.CheckedAt > 0 && catalog.Digest(r.VerifiedModel) == catalog.Digest(entry.Model) && catalog.Digest(r.VerifiedNative) == catalog.Digest(entry.Native) {
+						r.Validated = r.Signature
+					}
 					m.latest[r.ID] = entry
 				}
 			}
@@ -120,19 +131,20 @@ func (m *modelRegistry) persistLocked() {
 	}
 	sort.Slice(cache.Records, func(i, j int) bool { return cache.Records[i].ID < cache.Records[j].ID })
 	sort.Slice(cache.Latest, func(i, j int) bool { return str(cache.Latest[i].Model["id"]) < str(cache.Latest[j].Model["id"]) })
-	if err := configfile.WriteJSON(m.app.path("codex-model-capabilities.json"), cache); err != nil {
+	if err := writeCatalogChange(m.app.path("codex-model-capabilities.json"), cache); err != nil {
 		log.Printf("Capability cache save: %v", err)
 	}
 	if m.account != "" {
 		catalog := buildCatalog(m.bundled, m.visibleLocked())
 		if len(arr(catalog["models"])) == 0 {
-			sentinel := fallbackModel("kobashi-no-available-models", "No models available through GitHub Copilot", 1)
+			sentinel := fallbackModel("bifrost-no-available-models", "No models available through GitHub Copilot", 1)
 			sentinel["visibility"] = "hide"
 			sentinel["supported_in_api"] = false
 			catalog["models"] = []any{sentinel}
 		}
-		if err := configfile.WriteJSON(m.app.path("codex-model-catalog.json"), catalog); err != nil {
-			log.Printf("Model catalog save: %v", err)
+		m.catalogErr = writeCatalogChange(m.app.path("codex-model-catalog.json"), catalog)
+		if m.catalogErr != nil {
+			log.Printf("Model catalog save: %v", m.catalogErr)
 		}
 	}
 }
@@ -156,7 +168,7 @@ func (m *modelRegistry) visibleLocked() []object {
 			}
 			support["reasoning_effort"] = values
 		}
-		model["kobashi_verified"] = object{"native": r.VerifiedNative, "constraints": r.Constraints, "checkedAt": r.CheckedAt}
+		model[codexmodel.VerifiedField] = object{"native": r.VerifiedNative, "constraints": r.Constraints, "checkedAt": r.CheckedAt}
 		out = append(out, model)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return catalog.Less(str(out[i]["id"]), str(out[j]["id"])) })
@@ -229,6 +241,7 @@ func (m *modelRegistry) observe(id, token string, status int, errorBody object, 
 		r.Revision++
 	}
 	if modelUnavailable(status, errorBody) {
+		r.Validated = ""
 		r.State = "unavailable"
 		r.Reason = "model_unavailable"
 		r.Revision++
@@ -254,6 +267,9 @@ func (m *modelRegistry) ensureSession(ctx context.Context) error {
 	return m.beginRound(ctx, true)
 }
 func (m *modelRegistry) beginRound(waitCtx context.Context, awaiting bool) error {
+	return m.startRound(waitCtx, awaiting, nil, false)
+}
+func (m *modelRegistry) startRound(waitCtx context.Context, awaiting bool, models []object, manual bool) error {
 	m.mu.Lock()
 	if err := m.app.ctx.Err(); err != nil {
 		m.mu.Unlock()
@@ -280,12 +296,16 @@ func (m *modelRegistry) beginRound(waitCtx context.Context, awaiting bool) error
 	ctx, cancel := context.WithCancel(m.app.ctx)
 	m.roundCancel = cancel
 	m.sessionStarted = true
-	m.awaitingClient = awaiting
+	m.awaitingClient = awaiting || (models != nil && m.awaitingClient)
 	m.queued = 0
 	done := make(chan struct{})
 	m.discoveryDone = done
 	m.mu.Unlock()
-	models, err := m.app.discover(ctx, true)
+	modelsFromRefresh := models != nil
+	var err error
+	if models == nil {
+		models, err = m.app.discover(ctx, true)
+	}
 	catalogLoader := m.app.options.NativeCatalog
 	if catalogLoader == nil {
 		catalogLoader = loadNativeCatalog
@@ -305,6 +325,9 @@ func (m *modelRegistry) beginRound(waitCtx context.Context, awaiting bool) error
 		log.Printf("Model discovery: %v", err)
 		return err
 	}
+	if nativeErr != nil {
+		native = m.bundled
+	}
 	m.bundled = native
 	latest := map[string]modelEntry{}
 	entries := []modelEntry{}
@@ -323,6 +346,9 @@ func (m *modelRegistry) beginRound(waitCtx context.Context, awaiting bool) error
 				caps[k] = v
 			}
 		}
+		if nativeErr != nil && template == nil {
+			template = m.latest[id].Native
+		}
 		probeNative := template
 		if probeNative == nil && catalog.FastBaseID(id) != "" {
 			for _, n := range native {
@@ -331,6 +357,9 @@ func (m *modelRegistry) beginRound(waitCtx context.Context, awaiting bool) error
 					break
 				}
 			}
+		}
+		if nativeErr != nil && probeNative == nil {
+			probeNative = m.latest[id].ProbeNative
 		}
 		entry := modelEntry{Model: model, Native: template, ProbeNative: probeNative, Signature: catalog.Digest(object{"protocol": 1, "model": caps, "native": template, "probeNative": probeNative})}
 		latest[id] = entry
@@ -346,6 +375,16 @@ func (m *modelRegistry) beginRound(waitCtx context.Context, awaiting bool) error
 			}
 			previous.VerifiedNative = m.latest[id].Native
 		}
+		// Reuse only completed checks of this exact account and capability set.
+		if !manual && previous.Signature == entry.Signature && (previous.State == "unavailable" || previous.Reason != nil && modelsFromRefresh) {
+			continue
+		}
+		if previous.Validated == entry.Signature && previous.State == "verified" {
+			previous.VerifiedModel = model
+			previous.VerifiedNative = template
+			previous.Signature = entry.Signature
+			continue
+		}
 		previous.Signature = entry.Signature
 		entries = append(entries, entry)
 	}
@@ -357,10 +396,13 @@ func (m *modelRegistry) beginRound(waitCtx context.Context, awaiting bool) error
 	}
 	m.queued = len(entries)
 	m.persistLocked()
+	finished := make(chan struct{})
+	m.roundDone = finished
 	m.wg.Add(1)
 	m.mu.Unlock()
 	go func() {
 		defer m.wg.Done()
+		defer close(finished)
 		var workers sync.WaitGroup
 		for _, entry := range entries {
 			select {
@@ -406,6 +448,7 @@ func (m *modelRegistry) beginRound(waitCtx context.Context, awaiting bool) error
 				switch result.State {
 				case "verified":
 					r.State = "verified"
+					r.Validated = entry.Signature
 					r.Constraints = result.Constraints
 					r.CheckedAt = time.Now().UnixMilli()
 					r.CheckedEffort = result.CheckedEffort
@@ -414,6 +457,7 @@ func (m *modelRegistry) beginRound(waitCtx context.Context, awaiting bool) error
 					r.Reason = nil
 				case "unavailable":
 					if !newEvidence {
+						r.Validated = ""
 						r.State = "unavailable"
 						r.Constraints = result.Constraints
 						r.CheckedAt = time.Now().UnixMilli()

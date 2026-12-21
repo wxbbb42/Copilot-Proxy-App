@@ -47,6 +47,9 @@ var ThemeSun []byte
 //go:embed theme-moon.png
 var ThemeMoon []byte
 
+//go:embed refresh-models.png
+var RefreshModels []byte
+
 //go:embed providers.json
 var ProviderManifest []byte
 

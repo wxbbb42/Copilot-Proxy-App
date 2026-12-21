@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
@@ -44,7 +46,7 @@ func TestAntigravityDesktopLauncherUsesManagedProfileBesidePersonalInstance(t *t
 				home, profile := false, false
 				for _, value := range env {
 					home = home || value == "HOME="+managedHome
-					profile = profile || value == "KOBASHI_ANTIGRAVITY_PROFILE=1"
+					profile = profile || value == "BIFROST_ANTIGRAVITY_PROFILE=1"
 					if strings.HasPrefix(value, "AGY_LLM_GATEWAY_") || strings.HasPrefix(value, "GEMINI_API_KEY=") {
 						t.Fatal("ambient gateway credentials leaked", value)
 					}
@@ -75,7 +77,7 @@ func TestAntigravityDesktopLauncherUsesManagedProfileBesidePersonalInstance(t *t
 				}
 				if len(args) > 0 && args[len(args)-1] == windowsCodexActivate {
 					for _, value := range env {
-						if strings.HasPrefix(value, "KOBASHI_CODEX_LAUNCH_TARGET=") && strings.Contains(value, `"pid":42`) {
+						if strings.HasPrefix(value, "BIFROST_CODEX_LAUNCH_TARGET=") && strings.Contains(value, `"pid":42`) {
 							activated = true
 						}
 					}
@@ -106,11 +108,11 @@ func TestAntigravityDesktopLauncherUsesManagedProfileBesidePersonalInstance(t *t
 // The personal Antigravity process, config, keychain and conversations are not
 // read or changed. UI automation may inspect/quit the returned isolated window.
 func TestAntigravityManagedDesktopInteractive(t *testing.T) {
-	if runtime.GOOS != "windows" || os.Getenv("KOBASHI_ANTIGRAVITY_DESKTOP_TEST") != "1" {
+	if runtime.GOOS != "windows" || brand.Env("ANTIGRAVITY_DESKTOP_TEST") != "1" {
 		t.Skip("opt-in Windows managed Desktop check")
 	}
-	binary := os.Getenv("KOBASHI_ANTIGRAVITY_DESKTOP_BIN")
-	source := os.Getenv("KOBASHI_ANTIGRAVITY_GATEWAY_CONFIG")
+	binary := brand.Env("ANTIGRAVITY_DESKTOP_BIN")
+	source := brand.Env("ANTIGRAVITY_GATEWAY_CONFIG")
 	if binary == "" || source == "" {
 		t.Fatal("explicit Desktop binary and synthetic/managed gateway config are required")
 	}
@@ -118,7 +120,7 @@ func TestAntigravityManagedDesktopInteractive(t *testing.T) {
 	if err != nil || config["gateway"] == nil || config["models"] == nil {
 		t.Fatal("gateway fixture is unavailable", err)
 	}
-	root, err := os.MkdirTemp("", "kobashi-antigravity-desktop-")
+	root, err := os.MkdirTemp("", "bifrost-antigravity-desktop-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,10 +159,10 @@ func TestAntigravityManagedDesktopInteractive(t *testing.T) {
 // Opt-in end-to-end Desktop probe using the caller-named account session and a
 // temporary managed profile. The personal Desktop profile remains untouched.
 func TestAntigravityManagedDesktopRealCopilotInteractive(t *testing.T) {
-	if runtime.GOOS != "windows" || os.Getenv("KOBASHI_ANTIGRAVITY_DESKTOP_REAL") != "1" {
+	if runtime.GOOS != "windows" || brand.Env("ANTIGRAVITY_DESKTOP_REAL") != "1" {
 		t.Skip("opt-in Windows managed Desktop real-Copilot check")
 	}
-	binary, sessionPath := os.Getenv("KOBASHI_ANTIGRAVITY_DESKTOP_BIN"), os.Getenv("KOBASHI_ANTIGRAVITY_REAL_SESSION")
+	binary, sessionPath := brand.Env("ANTIGRAVITY_DESKTOP_BIN"), brand.Env("ANTIGRAVITY_REAL_SESSION")
 	if binary == "" || sessionPath == "" {
 		t.Fatal("explicit Desktop binary and session paths are required")
 	}
@@ -172,7 +174,7 @@ func TestAntigravityManagedDesktopRealCopilotInteractive(t *testing.T) {
 	if json.Unmarshal(data, &saved) != nil || saved.Token == "" {
 		t.Fatal("explicit session has no GitHub account")
 	}
-	home, err := os.MkdirTemp("", "kobashi-antigravity-real-desktop-")
+	home, err := os.MkdirTemp("", "bifrost-antigravity-real-desktop-")
 	if err != nil {
 		t.Fatal(err)
 	}

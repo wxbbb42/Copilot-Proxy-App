@@ -50,7 +50,7 @@ func themePalette(dark, high bool) palette {
 func (w *Window) loadArtwork() error {
 	w.artwork = map[string]image.Image{}
 	w.scaledArtwork = map[artworkKey]*image.NRGBA{}
-	for name, data := range map[string][]byte{"bifrost": assets.Artwork, "bifrost-template": assets.Mark, "portal-dark": assets.PortalDark, "portal-light": assets.PortalLight, "bifrost-mask": assets.GlowMask, "github": assets.GitHub, "claude": assets.Claude, "codex": assets.Codex, "codex-menu": assets.CodexMenu, "grok": assets.Grok, "antigravity": assets.Antigravity, "workbuddy": assets.WorkBuddy, "workbuddy-menu": assets.WorkBuddyMenu, "theme-sun": assets.ThemeSun, "theme-moon": assets.ThemeMoon} {
+	for name, data := range map[string][]byte{"bifrost": assets.Artwork, "bifrost-template": assets.Mark, "portal-dark": assets.PortalDark, "portal-light": assets.PortalLight, "bifrost-mask": assets.GlowMask, "refresh-models": assets.RefreshModels, "github": assets.GitHub, "claude": assets.Claude, "codex": assets.Codex, "codex-menu": assets.CodexMenu, "grok": assets.Grok, "antigravity": assets.Antigravity, "workbuddy": assets.WorkBuddy, "workbuddy-menu": assets.WorkBuddyMenu, "theme-sun": assets.ThemeSun, "theme-moon": assets.ThemeMoon} {
 		im, err := png.Decode(bytes.NewReader(data))
 		if err != nil {
 			return fmt.Errorf("load %s artwork: %w", name, err)
@@ -548,6 +548,10 @@ func (w *Window) paintWindow(dc uintptr) {
 			for i, row := range dashboardBridges {
 				y := int(dashboardPanelTop(i, usage)) + w.pageOffset()
 				p.text(row.Name, 89, y+8, 180, 15, w.small, w.palette.muted, 0x820)
+				added, _ := w.modelRefresh()["added"].(map[string]any)
+				if count, _ := added[row.ID].(float64); count > 0 && w.status[row.Enabled()] == true {
+					p.text(fmt.Sprintf("+%d new", int(count)), 232, y+18, 65, 16, w.smallBold, w.palette.accent, 0x826)
+				}
 				value, kind := w.bridgeRowState(i)
 				colour := w.palette.text
 				if kind == "opening" {
@@ -711,6 +715,13 @@ func (w *Window) paintControl(c control, dc uintptr) {
 				rgb = colors.secondary
 			}
 			p.text(title, 0, 0, c.w, c.h, font, rgb, flags)
+		case idRefreshModels:
+			if w.checkingModels() {
+				p.text("•••", 0, 0, 32, 32, w.bold, colors.accent, 0x825)
+			} else {
+				bg := visualRGB(w.surface.NRGBAAt((c.x+16)*w.dpi/96, (c.y+16)*w.dpi/96))
+				p.artwork("refresh-models", 7, 7, 18, bg, visualMix(colors.muted, colors.text, w.hoverAmount(c.id)), true)
+			}
 		case idTheme:
 			name := "theme-sun"
 			if w.dark {

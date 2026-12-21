@@ -51,7 +51,7 @@ NSGraphicsContext.restoreGraphicsState()
 guard let rendered = bitmapContext.makeImage() else {
     fatalError("Cannot encode icon")
 }
-let master = folder.deletingLastPathComponent().appendingPathComponent(".kobashi-icon-master-\(UUID().uuidString).png")
+let master = folder.deletingLastPathComponent().appendingPathComponent(".bifrost-icon-master-\(UUID().uuidString).png")
 try writeSRGB(rendered, to: master)
 defer { try? FileManager.default.removeItem(at: master) }
 for size in [16, 32, 128, 256, 512] {

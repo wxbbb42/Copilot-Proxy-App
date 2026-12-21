@@ -44,7 +44,6 @@ final class Reference: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         html = html.replacingOccurrences(of:"var P=4,D=3,W=0,H=0,t=0,",with:"var P=4,D=3,W=0,H=0,t=\(phase),")
         html = html.replacingOccurrences(of:"Kobashi",with:"Bifröst")
         html = html.replacingOccurrences(of:"<link rel=\"icon\" type=\"image/svg+xml\" href=\"/kobashi.svg?v=4\"/>",with:"")
-        html = html.replacingOccurrences(of:"Kobashi",with:"Bifröst")
         html = html.replacingOccurrences(of:"<link rel=\"manifest\" href=\"/manifest.json\"/>",with:"")
         web.loadHTMLString(html,baseURL:nil)
     }

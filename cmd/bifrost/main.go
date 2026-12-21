@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	"github.com/wxbbb42/Copilot-Proxy-App/assets"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/bridge"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/desktop"
@@ -48,7 +50,7 @@ func main() {
 		for _, available := range checks {
 			ok = ok && available
 		}
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"version": Version, "arch": runtime.GOARCH, "os": runtime.GOOS, "runtime": "go", "native": true, "ok": ok, "assets": checks, "modes": []string{"desktop", "no-open", "image-mcp"}})
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"product": brand.Name, "version": Version, "arch": runtime.GOARCH, "os": runtime.GOOS, "runtime": "go", "native": true, "ok": ok, "assets": checks, "modes": []string{"desktop", "no-open", "image-mcp"}})
 		if !ok {
 			os.Exit(1)
 		}
@@ -85,12 +87,12 @@ func main() {
 		os.Exit(1)
 	}
 	*home = absoluteHome
-	dir := filepath.Join(*home, ".kobashi")
+	dir := filepath.Join(*home, brand.StateDirectory)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		desktop.ShowError(err.Error())
 		os.Exit(1)
 	}
-	logFile, err := os.OpenFile(filepath.Join(dir, "kobashi.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	logFile, err := os.OpenFile(filepath.Join(dir, brand.LogFile), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
 		desktop.ShowError(err.Error())
 		os.Exit(1)
@@ -110,8 +112,8 @@ func main() {
 		desktop.ShowError(err.Error())
 		os.Exit(1)
 	}
-	options := bridge.Options{Home: *home, Executable: executable, AppPath: os.Getenv("KOBASHI_APP_PATH"), Version: Version, ReleaseDate: BuildDate, ControlToken: os.Getenv("KOBASHI_CONTROL_TOKEN"),
-		Ports: bridge.Ports{Codex: 18921 + *offset, Control: 18922 + *offset, Claude: 18923 + *offset, Grok: 18924 + *offset, Antigravity: 18925 + *offset, WorkBuddy: 18926 + *offset}, Desktop: !*headless || os.Getenv("KOBASHI_APP_PATH") != ""}
+	options := bridge.Options{Home: *home, Executable: executable, AppPath: brand.Env("APP_PATH"), Version: Version, ReleaseDate: BuildDate, ControlToken: brand.Env("CONTROL_TOKEN"),
+		Ports: bridge.Ports{Codex: 18921 + *offset, Control: 18922 + *offset, Claude: 18923 + *offset, Grok: 18924 + *offset, Antigravity: 18925 + *offset, WorkBuddy: 18926 + *offset}, Desktop: !*headless || brand.Env("APP_PATH") != ""}
 	if *noStartup {
 		options.Startup = func(bool) error { return nil }
 	}

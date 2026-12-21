@@ -6,18 +6,18 @@ In Norse mythology, Bifröst is the rainbow bridge between Midgard and Asgard.
 This desktop app bridges your local AI clients and the models available through
 your GitHub Copilot account. It runs natively on Apple Silicon macOS and Windows x64.
 
-## Bifröst 3.2.0
+## Stable downloads · Bifröst 3.3.0
 
 Bifröst continues [Kobashi](https://github.com/xjin6/kobashi) in this fork.
-See the [release notes](docs/releases/3.2.0.md), [architecture guide](docs/ARCHITECTURE.md)
+See the [release notes](docs/releases/3.3.0.md), [upgrade compatibility](docs/BRANDING.md), [architecture guide](docs/ARCHITECTURE.md)
 and [build instructions](#build-and-test).
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Apple Silicon, macOS 12+ | [Bifrost-macOS.zip](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.2.0/Bifrost-macOS.zip) | Extract outside the checkout and move `Bifröst.app` to Applications. |
-| Windows 10/11 x64 | [Bifrost.exe](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.2.0/Bifrost.exe) | Run the standalone executable. |
+| Apple Silicon, macOS 12+ | [Bifrost-macOS.zip](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.3.0/Bifrost-macOS.zip) | Extract outside the checkout and move `Bifröst.app` to Applications. |
+| Windows 10/11 x64 | [Bifrost.exe](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.3.0/Bifrost.exe) | Run the standalone executable. |
 
-[SHA-256 checksums](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.2.0/SHA256SUMS.txt)
+[SHA-256 checksums](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.3.0/SHA256SUMS.txt)
 
 **Upgrading from Kobashi** — Quit the previous app normally before opening Bifröst.
 Both names share settings, client profiles, startup registration and local ports.
@@ -35,6 +35,18 @@ Existing WorkBuddy models may retain their Kobashi IDs for conversation continui
 
 After connecting, open a new terminal window before starting the `codex` or
 `claude` CLI so it inherits the bridge environment.
+
+## Refresh models
+
+Click **Refresh models** next to the theme button while connected. The app requests a fresh Copilot catalog and reports results for enabled bridges. Gold **+N new** labels count new model IDs. The report names up to three additions per client. The first check establishes a baseline, and switching accounts clears it.
+
+The app also checks after startup and every six hours while connected. After sleep it catches up on the next watcher tick if a check is due. A failed catalog fetch keeps the working list and schedules a retry in 15 minutes. Launchers check the relevant client catalog and may reuse a recent one-minute snapshot.
+
+- **Codex** reuses successful checks when model and capability signatures match. New or changed models must pass a real streaming tool-call check. Manual refresh can retry unsuccessful checks. **These checks can consume Copilot credits.** After verification, fully quit and reopen Codex to load its new picker.
+- **Claude Desktop**, **Grok**, and the managed **Antigravity** window may need reopening. Claude Code can query the gateway directly. A personal Claude profile stays untouched. A Grok profile that has never been launched is prepared on first launch.
+- **WorkBuddy** and **WorkBuddy AI** can hot-load changes to the managed entries in supported profiles.
+
+Bifröst never restarts a client. A catalog update cannot enable models outside your account or organization policy.
 
 ## What Bifröst includes
 
@@ -246,7 +258,7 @@ desktop-owned session; `--grok-prepare` prepares the managed desktop profile.
 `--licenses` prints the bundled third-party notices without starting services.
 
 To check an official Antigravity CLI against the isolated native gateway fixture,
-set `KOBASHI_ANTIGRAVITY_BIN` to that executable and run
+set `BIFROST_ANTIGRAVITY_BIN` to that executable and run
 `go test ./internal/bridge -run TestAntigravityNativeGatewayContract -count=1 -v`.
 It uses synthetic credentials, a temporary home/workspace and mock Copilot replies;
 its file permissions cover only two temporary read fixtures.

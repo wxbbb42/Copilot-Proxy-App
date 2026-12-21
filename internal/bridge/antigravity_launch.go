@@ -48,7 +48,7 @@ func (l *desktopLauncher) antigravityEnvironment() ([]string, error) {
 		}
 	}
 	env := removeLaunchEnvironment(os.Environ(), antigravityLaunchEnvironment)
-	values := map[string]string{"HOME": l.AntigravityHome, "USERPROFILE": l.AntigravityHome, "KOBASHI_ANTIGRAVITY_PROFILE": "1"}
+	values := map[string]string{"HOME": l.AntigravityHome, "USERPROFILE": l.AntigravityHome, "BIFROST_ANTIGRAVITY_PROFILE": "1"}
 	if l.Platform == "windows" {
 		values["APPDATA"] = filepath.Join(l.AntigravityHome, "AppData", "Roaming")
 		values["LOCALAPPDATA"] = filepath.Join(l.AntigravityHome, "AppData", "Local")
@@ -193,7 +193,7 @@ func (l *desktopLauncher) openAntigravity(ctx context.Context) (object, error) {
 			return nil, err
 		}
 		target := object{"executable": executable, "pid": existing["pid"]}
-		activate := replaceLaunchEnv(os.Environ(), map[string]string{"KOBASHI_CODEX_LAUNCH_TARGET": string(jsonBytes(target))})
+		activate := replaceLaunchEnv(os.Environ(), map[string]string{"BIFROST_CODEX_LAUNCH_TARGET": string(jsonBytes(target))})
 		if _, err = l.Run(ctx, "powershell.exe", []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-Command", windowsCodexActivate}, activate); err != nil {
 			return nil, err
 		}

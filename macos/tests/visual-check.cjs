@@ -2,7 +2,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'../..');
 const output=path.resolve(process.argv[2]||path.join(root,'output','visual-parity'));
-const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'kobashi-visual-'));
+const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'bifrost-visual-'));
 const phase='1.25';
 function run(program,args,env={}){const r=spawnSync(program,args,{cwd:root,env:{...process.env,...env},stdio:'inherit',timeout:120000});if(r.error)throw r.error;if(r.status!==0)throw Error(program+' exited '+r.status);}
 try{
@@ -16,7 +16,7 @@ try{
     fs.mkdirSync(path.join(bundle,'MacOS'),{recursive:true});fs.mkdirSync(path.join(bundle,'Resources'),{recursive:true});
     const manifest=require('../manifest.json');
     for(const asset of manifest.resources)fs.copyFileSync(path.join(root,'assets',asset),path.join(bundle,'Resources',asset));
-    fs.writeFileSync(path.join(bundle,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>visual</string><key>CFBundleIdentifier</key><string>com.xjin6.kobashi.visual-test</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');
+    fs.writeFileSync(path.join(bundle,'Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>visual</string><key>CFBundleIdentifier</key><string>com.wxbbb42.bifrost.visual-test</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');
     const main=path.join(scratch,'main.swift');
     fs.copyFileSync(path.join(__dirname,'visual-native.swift'),main);
     run('xcrun',['swiftc','-O','-framework','Cocoa',...manifest.sources,main,'-o',path.join(bundle,'MacOS','visual')]);

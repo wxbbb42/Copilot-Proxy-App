@@ -120,6 +120,7 @@ func (a *App) validateToken(ctx context.Context, token, method string) (object, 
 	a.usage = nil
 	a.usageAt = time.Time{}
 	a.accountGeneration++
+	a.modelRefresh = refreshState{}
 	a.resetImagesLocked()
 	a.resetServiceLocked("claude")
 	a.resetServiceLocked("grok")

@@ -44,7 +44,7 @@ func BenchmarkModelStatus(b *testing.B) {
 func successfulProbe() *http.Response {
 	r := response(200, nil)
 	r.Header.Set("Content-Type", "text/event-stream")
-	r.Body = io.NopCloser(strings.NewReader(`data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","name":"kobashi_capability_check","arguments":"{\"value\":\"OK\"}"}]}}` + "\n\n"))
+	r.Body = io.NopCloser(strings.NewReader(`data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","name":"bifrost_capability_check","arguments":"{\"value\":\"OK\"}"}]}}` + "\n\n"))
 	return r
 }
 func TestProbeRequiresCompletedStreamingToolCall(t *testing.T) {
@@ -61,7 +61,7 @@ func TestProbeRequiresCompletedStreamingToolCall(t *testing.T) {
 				case "missing-tool":
 					result.Body = io.NopCloser(strings.NewReader("data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[]}}\n\n"))
 				case "unfinished":
-					result.Body = io.NopCloser(strings.NewReader("data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\",\"name\":\"kobashi_capability_check\",\"arguments\":\"{\\\"value\\\":\\\"OK\\\"}\"}}\n\n"))
+					result.Body = io.NopCloser(strings.NewReader("data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\",\"name\":\"bifrost_capability_check\",\"arguments\":\"{\\\"value\\\":\\\"OK\\\"}\"}}\n\n"))
 				}
 				return result, nil
 			})

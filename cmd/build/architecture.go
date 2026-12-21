@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
 )
 
 type releasePlan struct {
@@ -16,7 +18,7 @@ type releasePlan struct {
 }
 
 const (
-	macZIP = "Bifrost-macOS.zip"
+	macZIP = brand.MacArchive
 )
 
 func releasePlans(target, architecture string) ([]releasePlan, error) {
@@ -34,7 +36,7 @@ func planRelease(target, architecture string) (releasePlan, error) {
 		if architecture != "" && architecture != "amd64" {
 			return p, errors.New("Windows currently supports -arch amd64 only")
 		}
-		p.Architecture, p.Architectures, p.Filename = "amd64", []string{"amd64"}, "Bifrost.exe"
+		p.Architecture, p.Architectures, p.Filename = "amd64", []string{"amd64"}, brand.WindowsEXE
 	case "darwin":
 		if architecture != "" && architecture != "arm64" {
 			return p, errors.New("macOS supports Apple Silicon arm64 only")
@@ -65,12 +67,12 @@ func macArchitectures(architectures []string) ([]macArchitecture, error) {
 		if architecture != "arm64" {
 			return nil, fmt.Errorf("unsupported macOS architecture: %s", architecture)
 		}
-		result = append(result, macArchitecture{"arm64", "arm64", "kobashi-arm64"})
+		result = append(result, macArchitecture{"arm64", "arm64", brand.CoreARM64})
 	}
 	return result, nil
 }
 
-var releaseFiles = []string{"Bifrost.exe", macZIP}
+var releaseFiles = []string{brand.WindowsEXE, macZIP}
 
 func buildDateStamp(created time.Time) string {
 	return created.In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format("2006-01-02")
@@ -103,4 +105,17 @@ func unpackedSize(root string) (int64, error) {
 		return err
 	})
 	return size, err
+}
+
+// supersededInstallers is the compatibility boundary for pre-rename builds.
+// Only exact historical filenames qualify. Never glob the output directory.
+func supersededInstallers(packages map[string]string) []string {
+	var names []string
+	if packages[macZIP] != "" {
+		names = append(names, "Kobashi.zip", "Kobashi-macOS-arm64.zip", "Kobashi-macOS-x64.zip", "Kobashi-macOS.zip")
+	}
+	if packages[brand.WindowsEXE] != "" {
+		names = append(names, "Kobashi.exe")
+	}
+	return names
 }

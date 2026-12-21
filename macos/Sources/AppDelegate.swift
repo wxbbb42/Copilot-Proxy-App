@@ -39,6 +39,31 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
     var nextPoll = Date.distantFuture
     var expires = Date.distantFuture
     var busy = false
+    var pendingModelRefresh: String?
+    var modelRefresh: [String: Any] { status["modelRefresh"] as? [String: Any] ?? [:] }
+    var checkingModels: Bool { pendingModelRefresh != nil || modelRefresh["running"] as? Bool == true }
+    @objc func refreshModels() {
+        guard !checkingModels else { return }
+        action("/api/models/refresh")
+    }
+    func showModelReport(_ message: String) {
+        let alert = NSAlert()
+        alert.messageText = "Model refresh"
+        alert.informativeText = message
+        alert.beginSheetModal(for: window)
+    }
+    func receiveModelReport(_ connected: Bool) {
+        guard let id = pendingModelRefresh else { return }
+        guard connected, modelRefresh["id"] as? String == id else {
+            pendingModelRefresh = nil
+            return
+        }
+        if modelRefresh["running"] as? Bool == false,
+           let summary = modelRefresh["summary"] as? String {
+            pendingModelRefresh = nil
+            showModelReport(summary)
+        }
+    }
     var activePath: String?
     var tokenInvalid = false
     var refreshing = false
@@ -135,14 +160,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
 
     func aboutPanelOptions(bundleInfo: [String: Any]) -> [NSApplication.AboutPanelOptionKey: Any] {
         let core = status["version"] as? String
-        guard let version = bundleInfo["KobashiVersion"] as? String
+        guard let version = bundleInfo["BifrostVersion"] as? String
                 ?? bundleInfo["CFBundleShortVersionString"] as? String ?? core else { return [:] }
         // AppKit otherwise appends CFBundleVersion in parentheses. Both
-        // numeric bundle keys describe the same release; KobashiVersion also
+        // numeric bundle keys describe the same release; BifrostVersion also
         // identifies prereleases such as 3.0.0-beta.3.
         var options: [NSApplication.AboutPanelOptionKey: Any] = [.applicationVersion: version, .version: ""]
-        var details = ["Based on Kobashi by xjin6"]
-        if let date = bundleInfo["KobashiBuildDate"] as? String, !date.isEmpty { details.append(date) }
+        var details = ["Original work by xjin6"]
+        if let date = bundleInfo["BifrostBuildDate"] as? String, !date.isEmpty { details.append(date) }
         if let core = core, !core.isEmpty, core != version {
             details.append("Core " + core)
         }
@@ -243,13 +268,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
 
     func startServer() {
         guard let resources = Bundle.main.resourceURL else { showError("The app bundle has no resources."); return }
-        let binary = "kobashi-arm64"
+        guard let binary = Bundle.main.object(forInfoDictionaryKey: "BifrostCore") as? String,
+              binary == "bifrost-arm64" else { failStartup("Missing Bifröst core metadata."); return }
         let process = Process()
         process.executableURL = resources.appendingPathComponent("bin/\(binary)")
         process.arguments = ["--no-open"]
         var environment = ProcessInfo.processInfo.environment
-        environment["KOBASHI_APP_PATH"] = Bundle.main.bundleURL.path
-        environment["KOBASHI_CONTROL_TOKEN"] = controlToken
+        environment["BIFROST_APP_PATH"] = Bundle.main.bundleURL.path
+        environment["BIFROST_CONTROL_TOKEN"] = controlToken
         process.environment = environment
         let input = Pipe()
         process.standardInput = input
@@ -298,7 +324,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
             var result: [String: Any]?
             var message = error?.localizedDescription
             if message == nil,
-               (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-Kobashi-Native") != "1" {
+               (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-Bifrost-Native") != "1" {
                 message = "The native bridge is unavailable. Another app may be using its ports."
             }
             if let data, message == nil {
@@ -339,6 +365,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
                 self.startupState = .ready
                 self.stopStartupTimers()
                 self.status = value
+                self.receiveModelReport(connected)
                 if firstReady || self.notice == self.lastRefreshFailure {self.notice=""}
                 self.lastStartupFailure=nil;self.lastRefreshFailure=nil
                 if firstReady {self.currentView=connected ? "connected":"idle"}

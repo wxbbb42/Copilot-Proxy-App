@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,6 +51,9 @@ func publishWorkBuddyTransaction(targets []workbuddyConfigTarget, changed map[st
 			return rollback(err)
 		}
 		written = append(written, target.Path)
+	}
+	if bytes.Equal(journalBefore, journalAfter) {
+		return nil
 	}
 	if journalAfter == nil {
 		if err := configfile.RemoveOptional(journalPath); err != nil {

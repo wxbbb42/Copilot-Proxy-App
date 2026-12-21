@@ -1,5 +1,5 @@
 #!/bin/bash
-# Blocks any command that would kill the running Kobashi (or Claude Desktop)
+# Blocks any command that would kill the running Bifröst or Kobashi (or Claude Desktop)
 # process. Bifröst or Kobashi may be the user's live AI connection — killing it ends the
 # conversation with no way for them to tell us.
 cmd="$(cat | python3 -c 'import json,sys;print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null)"

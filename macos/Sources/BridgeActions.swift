@@ -42,6 +42,9 @@ extension AppDelegate {
             if path=="/api/token-login", error != nil {self.tokenInvalid=true;self.actionFocus=self.controls["token"]}
             if let value, error == nil {
                 switch path {
+                case "/api/models/refresh":
+                    self.pendingModelRefresh = value["id"] as? String
+                    self.refresh()
                 case "/api/start":
                     if let code = value["user_code"] as? String, let device = value["device_code"] as? String {
                         self.deviceCode = device
@@ -111,7 +114,10 @@ extension AppDelegate {
                 self.window.makeFirstResponder(focus)
             }
             if self.tokenInvalid { (self.controls["token"] as? NSSecureTextField)?.selectText(nil) }
-            if error != nil { self.refresh() }
+            if let error {
+                if path == "/api/models/refresh" { self.showModelReport(error) }
+                self.refresh()
+            }
         }
     }
 }

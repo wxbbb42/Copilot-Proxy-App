@@ -39,7 +39,7 @@ func checkMacHarness(test string) error {
 	if err != nil {
 		return err
 	}
-	workspace, err := os.MkdirTemp(temp, "kobashi-cocoa-check-")
+	workspace, err := os.MkdirTemp(temp, "bifrost-cocoa-check-")
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func checkMacHarness(test string) error {
 			return err
 		}
 	}
-	plist := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>lifecycle-check</string><key>CFBundleName</key><string>Bifröst Lifecycle Test</string><key>CFBundleIdentifier</key><string>com.xjin6.kobashi.lifecycle-test</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`
+	plist := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>lifecycle-check</string><key>CFBundleName</key><string>Bifröst Lifecycle Test</string><key>CFBundleIdentifier</key><string>com.wxbbb42.bifrost.lifecycle-test</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`
 	if err = os.WriteFile(filepath.Join(app, "Info.plist"), []byte(plist), 0600); err != nil {
 		return err
 	}

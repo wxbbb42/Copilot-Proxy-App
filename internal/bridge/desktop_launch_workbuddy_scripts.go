@@ -64,7 +64,7 @@ if (!$apps.Count) { 'desktop_not_found'; return }
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-public static class KobashiWorkBuddyActivation {
+public static class BifrostWorkBuddyActivation {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr handle);
   [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr handle, int command);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr handle);
@@ -78,10 +78,10 @@ function DesktopWindows($app) {
     Where-Object { $_.Path -and $app.RuntimePaths -contains $_.Path -and $_.MainWindowHandle -ne [IntPtr]::Zero }
 }
 function WindowRank([IntPtr]$handle) {
-  $current = [KobashiWorkBuddyActivation]::GetTopWindow([IntPtr]::Zero)
+  $current = [BifrostWorkBuddyActivation]::GetTopWindow([IntPtr]::Zero)
   for ($rank = 0; $current -ne [IntPtr]::Zero -and $rank -lt 10000; $rank++) {
     if ($current -eq $handle) { return $rank }
-    $current = [KobashiWorkBuddyActivation]::GetWindow($current, 2)
+    $current = [BifrostWorkBuddyActivation]::GetWindow($current, 2)
   }
   return 10000
 }
@@ -94,12 +94,12 @@ foreach ($app in $apps) {
 if ($running.Count) {
   $selected = @($running | Sort-Object Rank)[0]
   $window = $selected.Process.MainWindowHandle
-  if ([KobashiWorkBuddyActivation]::IsIconic($window)) {
-    [void][KobashiWorkBuddyActivation]::ShowWindowAsync($window, 9)
+  if ([BifrostWorkBuddyActivation]::IsIconic($window)) {
+    [void][BifrostWorkBuddyActivation]::ShowWindowAsync($window, 9)
   }
-  $requested = [KobashiWorkBuddyActivation]::SetForegroundWindow($window)
+  $requested = [BifrostWorkBuddyActivation]::SetForegroundWindow($window)
   for ($attempt = 0; $attempt -lt 10; $attempt++) {
-    if ([KobashiWorkBuddyActivation]::GetForegroundWindow() -eq $window) { 'already_running'; return }
+    if ([BifrostWorkBuddyActivation]::GetForegroundWindow() -eq $window) { 'already_running'; return }
     Start-Sleep -Milliseconds 50
   }
   if (!$requested) { 'launch_failed'; return }

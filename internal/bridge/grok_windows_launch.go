@@ -13,8 +13,8 @@ import (
 const windowsGrokBuildIdentity = `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$candidates = @((ConvertFrom-Json $env:KOBASHI_GROK_BUILD_CANDIDATES))
-Remove-Item Env:KOBASHI_GROK_BUILD_CANDIDATES
+$candidates = @((ConvertFrom-Json $env:BIFROST_GROK_BUILD_CANDIDATES))
+Remove-Item Env:BIFROST_GROK_BUILD_CANDIDATES
 $rows = @()
 foreach ($candidate in $candidates) {
   if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
@@ -46,8 +46,8 @@ ConvertTo-Json -InputObject $rows -Compress
 const windowsGrokBuildActivate = `
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$target = ConvertFrom-Json $env:KOBASHI_GROK_BUILD_TARGET
-Remove-Item Env:KOBASHI_GROK_BUILD_TARGET
+$target = ConvertFrom-Json $env:BIFROST_GROK_BUILD_TARGET
+Remove-Item Env:BIFROST_GROK_BUILD_TARGET
 $row = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$target.pid)
 $commandLine = if ($row) { $row.CommandLine.Replace('"', '') } else { '' }
 $profileArgument = ("--user-data-dir=" + $target.userData).Replace('"', '')
@@ -65,7 +65,7 @@ if (!$process -or ![string]::Equals($process.Path, $target.executable, [StringCo
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-public static class KobashiGrokBuildActivation {
+public static class BifrostGrokBuildActivation {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr handle);
   [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr handle, int command);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr handle);
@@ -73,12 +73,12 @@ public static class KobashiGrokBuildActivation {
 }
 '@
 $window = $process.MainWindowHandle
-if ([KobashiGrokBuildActivation]::IsIconic($window)) {
-  [void][KobashiGrokBuildActivation]::ShowWindowAsync($window, 9)
+if ([BifrostGrokBuildActivation]::IsIconic($window)) {
+  [void][BifrostGrokBuildActivation]::ShowWindowAsync($window, 9)
 }
-$requested = [KobashiGrokBuildActivation]::SetForegroundWindow($window)
+$requested = [BifrostGrokBuildActivation]::SetForegroundWindow($window)
 for ($attempt = 0; $attempt -lt 10; $attempt++) {
-  if ([KobashiGrokBuildActivation]::GetForegroundWindow() -eq $window) { 'activated'; return }
+  if ([BifrostGrokBuildActivation]::GetForegroundWindow() -eq $window) { 'activated'; return }
   Start-Sleep -Milliseconds 50
 }
 if (!$requested) { 'activation_failed'; return }
@@ -94,6 +94,7 @@ var grokBuildLaunchEnvironment = []string{
 	"CURSOR_PRIVATE_INFERENCE_TOKEN_LIMIT",
 	"CURSOR_PRIVATE_INFERENCE_API_SHAPE",
 	"KOBASHI_GROK_API_KEY",
+	"BIFROST_GROK_MANAGED_PROFILE",
 	"KOBASHI_GROK_MANAGED_PROFILE",
 	"GROK_HOME",
 	"ELECTRON_RUN_AS_NODE",
@@ -134,7 +135,7 @@ func (l *desktopLauncher) windowsGrokBuildExecutable(ctx context.Context) (strin
 		return "", errors.New("desktop_not_found")
 	}
 	payload, _ := json.Marshal(candidates)
-	env := replaceLaunchEnv(os.Environ(), map[string]string{"KOBASHI_GROK_BUILD_CANDIDATES": string(payload)})
+	env := replaceLaunchEnv(os.Environ(), map[string]string{"BIFROST_GROK_BUILD_CANDIDATES": string(payload)})
 	text, err := l.Run(ctx, "powershell.exe", []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-Command", windowsGrokBuildIdentity}, env)
 	if err != nil {
 		return "", err
@@ -190,7 +191,7 @@ func (l *desktopLauncher) windowsGrokBuildRows(ctx context.Context) ([]object, e
 
 func (l *desktopLauncher) activateWindowsGrokBuild(ctx context.Context, row object, executable, userData string) (bool, error) {
 	target := object{"pid": row["pid"], "executable": executable, "userData": userData}
-	env := replaceLaunchEnv(os.Environ(), map[string]string{"KOBASHI_GROK_BUILD_TARGET": string(jsonBytes(target))})
+	env := replaceLaunchEnv(os.Environ(), map[string]string{"BIFROST_GROK_BUILD_TARGET": string(jsonBytes(target))})
 	text, err := l.Run(ctx, "powershell.exe", []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-Command", windowsGrokBuildActivate}, env)
 	if err != nil {
 		return false, err
@@ -259,7 +260,7 @@ func (l *desktopLauncher) openWindowsGrokBuild(ctx context.Context) (object, err
 		"LOCALAPPDATA":                       filepath.Join(home, "AppData", "Local"),
 		"CURSOR_PRIVATE_INFERENCE_CONFIG":    config,
 		grokBuildGatewayKeyEnv:               key,
-		"KOBASHI_GROK_MANAGED_PROFILE":       "1",
+		"BIFROST_GROK_MANAGED_PROFILE":       "1",
 		"NoDefaultCurrentDirectoryInExePath": "1",
 	})
 	args := []string{"--user-data-dir=" + userData, "--extensions-dir=" + extensions, "--new-window"}

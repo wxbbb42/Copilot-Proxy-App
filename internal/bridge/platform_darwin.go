@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
 
@@ -24,7 +26,7 @@ func xmlString(s string) string {
 	return b.String()
 }
 func configureStartup(options Options, enabled bool) error {
-	path := filepath.Join(options.Home, "Library", "LaunchAgents", "com.xjin6.kobashi.plist")
+	path := filepath.Join(options.Home, "Library", "LaunchAgents", brand.BundleID+".plist")
 	if !enabled {
 		return configfile.RemoveOptional(path)
 	}
@@ -33,7 +35,7 @@ func configureStartup(options Options, enabled bool) error {
 	}
 	contents := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>Label</key><string>com.xjin6.kobashi</string>
+<plist version="1.0"><dict><key>Label</key><string>` + brand.BundleID + `</string>
 <key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-a</string><string>` + xmlString(options.AppPath) + `</string><string>--args</string><string>--startup</string></array>
 <key>RunAtLoad</key><true/><key>LimitLoadToSessionType</key><string>Aqua</string></dict></plist>
 `

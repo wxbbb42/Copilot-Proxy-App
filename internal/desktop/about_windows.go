@@ -17,7 +17,7 @@ func aboutText(version, releaseDate string) string {
 	if releaseDate != "" {
 		title += "\r\nReleased " + releaseDate
 	}
-	return title + "\r\n\r\nNative local AI bridge\r\nBased on Kobashi by xjin6\r\nProject: https://github.com/wxbbb42/Copilot-Proxy-App"
+	return title + "\r\n\r\nNative local AI bridge\r\nOriginal work by xjin6\r\nProject: https://github.com/wxbbb42/Copilot-Proxy-App"
 }
 
 func (w *Window) showAbout() {

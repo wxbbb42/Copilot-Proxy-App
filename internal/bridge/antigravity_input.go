@@ -12,7 +12,7 @@ import (
 	agymodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/antigravity"
 )
 
-const antigravityToolNamesField = "__kobashi_antigravity_tool_names"
+const antigravityToolNamesField = "__bifrost_antigravity_tool_names"
 
 func newAntigravityToolNames(body object) (toolwire.Names, error) {
 	names := []string{}

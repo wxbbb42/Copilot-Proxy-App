@@ -14,6 +14,8 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/bridge"
 )
 
@@ -29,7 +31,7 @@ func freePort(t *testing.T) int {
 func ownWindow() uintptr {
 	h := uintptr(0)
 	for {
-		h = proc("FindWindowExW", 0, h, uintptr(unsafe.Pointer(wide("KobashiNativeWindow"))), 0)
+		h = proc("FindWindowExW", 0, h, uintptr(unsafe.Pointer(wide("BifrostNativeWindow"))), 0)
 		if h == 0 {
 			return 0
 		}
@@ -133,7 +135,7 @@ func TestNativeWindowControlsSizeSettingsAndTrayLifecycle(t *testing.T) {
 	}
 	proc("SendMessageW", proc("GetDlgItem", h, idStartup), 0xf5, 0, 0)
 	waitFor(t, func() bool { return a.Settings().StartAtLogin })
-	if data, err := os.ReadFile(filepath.Join(home, ".kobashi", "settings.json")); err != nil || !strings.Contains(string(data), `"startAtLogin": true`) {
+	if data, err := os.ReadFile(filepath.Join(home, brand.StateDirectory, "settings.json")); err != nil || !strings.Contains(string(data), `"startAtLogin": true`) {
 		t.Fatal("setting was not persisted", err)
 	}
 	proc("SendMessageW", h, 0x111, idDone, 0)

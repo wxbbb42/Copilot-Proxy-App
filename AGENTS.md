@@ -7,13 +7,13 @@ wire, bundle and ownership identifiers stable during upgrades.
 ## Single source of project rules
 
 This file is the canonical repository instruction source for every coding agent,
-including Codex and Claude Code. Read it before changing or running Kobashi.
+including Codex and Claude Code. Read it before changing or running Bifröst.
 All future project rules and changes to those rules belong here. Maintain this
 as the only repository instruction entry point, without separate agent-specific
 rule files. Other documents may explain architecture, specifications and
 validation history, but must link here for working conventions.
 
-Kobashi is a native local bridge that proxies inference for Codex, Claude Desktop,
+Bifröst is a native local bridge that proxies inference for Codex, Claude Desktop,
 Grok, Antigravity, WorkBuddy and WorkBuddy AI. The shared core is Go; macOS uses Cocoa/Swift and Windows uses Win32/Go.
 Native packages contain no Node.js runtime, browser engine or HTML interface.
 JavaScript files retained under `legacy/` are development references for the v2.4.3 migration
@@ -67,9 +67,9 @@ Use the same reviewed source revision/snapshot for a coordinated release. Do not
 describe a new Windows build alongside older Mac packages as a synchronized new
 release. Compilation or a single-platform build does not prove two-target parity.
 
-## NEVER stop or restart the user's running Kobashi
+## NEVER stop or restart the user's running Bifröst or Kobashi
 
-**Kobashi may be the user's live connection to the AI they are talking to right
+**Bifröst may be the user's live connection to the AI they are talking to right
 now, including this chat.** Stopping it can cut the conversation mid-flight.
 Never kill, stop, restart or replace the running instance to install a build,
 free a port or perform a test. Ask the user to quit and relaunch it themselves
@@ -77,6 +77,7 @@ when they are ready.
 
 Do not run commands such as these against the user's live instance:
 
+- `pkill -f bifrost`, `killall Bifröst` or any equivalent targeting the current product
 - `pkill -f kobashi`, `pkill -f Kobashi.app`, `pkill -f kobashi-arm64`
 - `killall Kobashi` or `kill <pid>` against Kobashi
 - `launchctl kickstart -k` on anything Kobashi-related
@@ -90,7 +91,7 @@ resources through their normal lifecycle.
 
 If installing a new build needs a restart, finish the source, tests and packaging,
 then hand off the exact artifact and manual replacement instructions. On macOS,
-the user quits Kobashi, extracts the macOS ZIP outside
+the user quits Bifröst, extracts the macOS ZIP outside
 the synced checkout, replaces `/Applications/Bifröst.app`, and relaunches. On
 Windows, the user quits from the tray, replaces their installed EXE with the
 finished Windows artifact, and relaunches. Do not perform that restart for them.
@@ -126,14 +127,14 @@ compatibility preference. Do not forward the client's account credentials upstre
 The managed image MCP uses a semantic `KOBASHI_IMAGE_OWNER` field because TOML
 formatters can discard comments. Its helper is the same executable in
 `--image-mcp` mode and must be bound to the injecting bridge PID so it exits
-voluntarily with that bridge. Never enumerate or kill processes by the Kobashi
+voluntarily with that bridge. Never enumerate or kill processes by the Bifröst
 name. Legacy markerless ownership may be migrated only when executable, exact
 single argument and both standard timeout fields all match the historical shape.
 
 Session state lives in `~/.kobashi/session.json` and contains `github_token`.
 Keep it private (`0600` on systems with Unix permission bits; Windows ACLs are a
 separate mechanism). `App.initialize()` migrates the legacy
-`~/.codex/ccb-session.json`; do not put Kobashi state back in the client directory.
+`~/.codex/ccb-session.json`; do not put Bifröst state back in the client directory.
 Preserve persisted Grok toggle/revision and gateway key paths across upgrades.
 
 Grok desktop identity differs by platform. macOS uses the native Grok app and
@@ -141,7 +142,7 @@ its managed `GROK_APP_HOME` / `GROK_HOME`. The Windows product named Grok Build
 is an Anysphere-signed Cursor shell whose executable and AppUserModel identity
 remain Cursor. Treat it as Grok Build only when the executable metadata,
 Authenticode signer and bundled `product.json` branding all match the reviewed
-identity. Launch it with a Kobashi-owned `--user-data-dir`, extensions directory,
+identity. Launch it with a Bifröst-owned `--user-data-dir`, extensions directory,
 HOME/USERPROFILE and `CURSOR_PRIVATE_INFERENCE_CONFIG`; pass the loopback key via
 the declared `env_key`, never a literal TOML secret. Never attach the managed
 configuration to, reuse, foreground or modify a personal Cursor/Grok Build
@@ -149,10 +150,10 @@ profile. The two desktop contracts may use different native configuration
 shapes while publishing the same account-visible xAI models and gateway behavior.
 
 Antigravity owns its Google login/keychain and personal conversations. The default
-Antigravity profile must remain untouched. Kobashi writes `gateway` and `models`
+Antigravity profile must remain untouched. Bifröst writes `gateway` and `models`
 only inside `~/.kobashi/antigravity-profile` and launches a distinct Electron
 `--user-data-dir` with a managed HOME/USERPROFILE. This allows the normal personal
-window and the Kobashi gateway window to coexist; the client cannot combine both
+window and the Bifröst gateway window to coexist; the client cannot combine both
 authentication modes in one window. A legacy `~/.kobashi/antigravity-config-state.json`
 from beta.1 is only for surgically restoring the former global injection, and must
 be retained when external edits prevent complete restoration. Never read, import,
@@ -180,10 +181,10 @@ user-authorized request budget.
 
 WorkBuddy and WorkBuddy AI own their personal logins, official models,
 conversations, workspaces, plugins, MCP configuration, Remote Host state and
-Electron data. Kobashi must not read, copy, replace or delete those stores. They
+Electron data. Bifröst must not read, copy, replace or delete those stores. They
 are separate products and profiles: the domestic client normally uses
 `~/.workbuddy/models.json`; the international client normally uses
-`~/.workbuddy-ai/models.json`. One Kobashi WorkBuddy toggle manages an additive
+`~/.workbuddy-ai/models.json`. One Bifröst WorkBuddy toggle manages an additive
 custom-model overlay in every installed or already-created supported profile,
 without merging the profiles or adding another product row. Write only owned
 model entries and use each 5.12.3 client's native `openai-responses` contract so
@@ -191,7 +192,7 @@ instructions, input, tool calls and results, images, encrypted reasoning and SSE
 events remain on that client's harness. Do not create a second Electron profile
 or replace either product's official endpoint/authentication. Only a random
 loopback gateway key belongs in WorkBuddy configuration; GitHub and Copilot
-credentials remain in Kobashi.
+credentials remain in Bifröst.
 Automatic dual-edition discovery requires the exact reviewed 5.12.3 healthy
 active-version record plus runtime on Windows (and exact bundle/version on macOS);
 a leftover runtime/profile directory
@@ -211,7 +212,7 @@ stream must not synthesize `response.completed`. At the final WorkBuddy boundary
 remove only a non-numeric Copilot `cache_write_tokens_details` extension that the
 client's strict usage schema rejects, retain standard usage totals/cache reads,
 and supply missing `output_text.annotations: []`. Preserve the real upstream
-vendor in model metadata; Kobashi ownership comes from the name suffix and semantic
+vendor in model metadata; Bifröst ownership comes from the name suffix and semantic
 owner field, not by replacing vendor identity. MAI/Microsoft uses an exact,
 version-pinned HTTPS icon URL with recorded provenance; never use a mutable
 `@latest` asset or attach account credentials to that request.
@@ -223,7 +224,7 @@ messages. The WorkBuddy color launcher occupies `(1,1,30,30)` inside the existin
 visible on Cocoa and Win32; the menu continues to use the separate template asset.
 WorkBuddy renders custom labels as `name:id` and has no supported hide-ID field.
 Owned entries therefore use the same stable friendly string for both client `id`
-and `name`; the real Copilot ID lives in Kobashi's semantic model field and the
+and `name`; the real Copilot ID lives in Bifröst's semantic model field and the
 ownership journal route map. Keep the display alias colon-free, deterministic and
 collision-safe, keep `relatedModels` on that alias, and map to the real ID only at
 the gateway boundary. Responses/Chat response model fields must be mapped back to
@@ -237,12 +238,12 @@ Coordinate `models.json` updates with WorkBuddy's
 `.models.json.workbuddy.lock`, retain array/object shape, unrelated models and
 unknown fields, and never create an `availableModels` allow-list when it is absent
 or empty. A pre-existing non-empty allow-list may gain or lose only exact
-Kobashi-owned IDs. WorkBuddy may encrypt `apiKey` in place; ownership checks must
+Bifröst-owned IDs. WorkBuddy may encrypt `apiKey` in place; ownership checks must
 tolerate that field's envelope while treating changes to other applied fields as
 an external-edit conflict. On conflict, preserve the entry and ownership journal
 instead of overwriting or deleting it. Enterprise custom-model policy remains a
 WorkBuddy entitlement and must not be bypassed. The model file is hot-loaded;
-Kobashi never stops or restarts WorkBuddy to apply it.
+Bifröst never stops or restarts WorkBuddy to apply it.
 When both editions are updated, acquire their locks in a deterministic order and
 treat both model files plus the v3 journal as one logical transaction. A later
 target or journal failure must restore the exact bytes written earlier in that
@@ -277,7 +278,7 @@ Do not bypass staging.
 Only finished `Bifrost-macOS.zip`, `Bifrost.exe`
 and `SHA256SUMS.txt` go in `dist`; provenance goes in ignored `output`. Keep compiler
 output, `.app` bundles and intermediate binaries outside the synced checkout.
-`KOBASHI_BUILD_TMPDIR` may select another local scratch directory outside OneDrive
+`BIFROST_BUILD_TMPDIR` may select another local scratch directory outside OneDrive
 and the checkout.
 Every packaging run replaces the three canonical files already in `dist`; do not
 retain versioned installers, `.old` files or prior-package backups there. Atomic
@@ -313,7 +314,7 @@ by bundle ID and can launch an unpacked build copy instead of the installed app.
 ## Keep the feature ledger current
 
 [docs/FEATURE_UPDATES.md](docs/FEATURE_UPDATES.md) is the shared capability ledger for
-Kobashi and downstream TokenX catch-up work. Read it before implementing a change.
+Bifröst and downstream TokenX catch-up work. Read it before implementing a change.
 It records capability baselines and history; project maintenance rules live here.
 
 For every feature, user-visible fix, compatibility change, UI/layout adjustment,

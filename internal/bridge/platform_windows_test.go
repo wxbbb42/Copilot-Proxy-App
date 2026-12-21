@@ -8,7 +8,7 @@ import (
 )
 
 func TestRegistryDeleteUsesWriteAccess(t *testing.T) {
-	path := `Software\KobashiNativeTest-` + rand.Text()
+	path := `Software\BifrostNativeTest-` + rand.Text()
 	t.Cleanup(func() {
 		_ = registryWrite(path, "Value", nil)
 		code, _, _ := advapi.NewProc("RegDeleteKeyW").Call(uintptr(syscall.HKEY_CURRENT_USER), uintptr(unsafe.Pointer(wide(path))))

@@ -32,7 +32,8 @@ var providerPattern = regexp.MustCompile(`(?i)^\s*(?:model_providers|"model_prov
 var localProviderPattern = regexp.MustCompile(`(?i)^https?://127\.0\.0\.1:\d+(?:/|$)`)
 var imageMCPPattern = regexp.MustCompile(`(?i)^\s*(?:mcp_servers|"mcp_servers"|'mcp_servers')\s*\.\s*(?:kobashi_image|"kobashi_image"|'kobashi_image')\s*$`)
 
-const imageMCPMarker = "# Kobashi managed image tool"
+const imageMCPMarker = "# Bifröst managed image tool"
+const legacyImageMCPMarker = "# Kobashi managed image tool"
 
 var imageMCPOwnerPattern = regexp.MustCompile(`(?im)^\s*env\s*=.*KOBASHI_IMAGE_OWNER\s*=\s*["']v1["']`)
 var legacyImageCommandPattern = regexp.MustCompile(`(?im)^\s*command\s*=\s*(?:"[^"\r\n]*(?:kobashi(?:\.exe)?|kobashi-(?:arm64|x64))"|'[^'\r\n]*(?:kobashi(?:\.exe)?|kobashi-(?:arm64|x64))')\s*(?:#.*)?$`)
@@ -46,7 +47,7 @@ func managedImageTable(source string, t *tomlTable) bool {
 	}
 	block := source[t.start:t.end]
 	for _, line := range strings.Split(block, "\n") {
-		if strings.TrimSpace(line) == imageMCPMarker {
+		if marker := strings.TrimSpace(line); marker == imageMCPMarker || marker == legacyImageMCPMarker {
 			return true
 		}
 	}
@@ -218,9 +219,9 @@ func providerName(t *tomlTable) string {
 	}
 	return strings.ToLower(m[1] + m[2] + m[3])
 }
-func kobashiProvider(s string) bool { return s == "kobashi" || s == "copilot-bridge" }
+func managedProvider(s string) bool { return s == "kobashi" || s == "copilot-bridge" }
 func managedTable(source string, scan tomlScan, t *tomlTable) bool {
-	if !kobashiProvider(providerName(t)) {
+	if !managedProvider(providerName(t)) {
 		return false
 	}
 	for _, a := range scan.assignments {
@@ -284,7 +285,10 @@ func hasRoot(scan tomlScan, key string) bool {
 	}
 	return false
 }
-func markedDefault(key, value string) string { return key + " = " + value + " # Kobashi default" }
+func isMarkedDefault(text, key, value string) bool {
+	return text == markedDefault(key, value) || text == key+" = "+value+" # Kobashi default"
+}
+func markedDefault(key, value string) string { return key + " = " + value + " # Bifröst default" }
 func injectConfig(source string, port int, catalog string) string {
 	return injectConfigOptions(source, port, catalog, true, "", nil)
 }
@@ -300,12 +304,12 @@ func injectConfigOptions(source string, port int, catalog string, nativeAuth boo
 		}
 		text := strings.TrimSpace(body[a.start:a.end])
 		if a.key == "model_provider" || (a.key == "base_url" && strings.Contains(assignmentValue(body, a), "127.0.0.1")) ||
-			text == markedDefault("model_context_window", "1000000") || text == markedDefault("model_auto_compact_token_limit", "900000") {
+			isMarkedDefault(text, "model_context_window", "1000000") || isMarkedDefault(text, "model_auto_compact_token_limit", "900000") {
 			ranges = append(ranges, a.textRange)
 		}
 	}
 	for _, t := range scan.tables {
-		if kobashiProvider(providerName(t)) {
+		if managedProvider(providerName(t)) {
 			ranges = append(ranges, t.textRange)
 		}
 		if imageMCPPattern.MatchString(t.path) {
@@ -381,7 +385,7 @@ func restoreConfig(live, backup, catalog string) string {
 		if a.key == "model_provider" && names[strings.ToLower(assignmentValue(body, a))] {
 			ranges = append(ranges, a.textRange)
 		}
-		if v, ok := defaults[a.key]; ok && !hasRoot(savedScan, a.key) && strings.TrimSpace(body[a.start:a.end]) == markedDefault(a.key, v) {
+		if v, ok := defaults[a.key]; ok && !hasRoot(savedScan, a.key) && isMarkedDefault(strings.TrimSpace(body[a.start:a.end]), a.key, v) {
 			ranges = append(ranges, a.textRange)
 		}
 	}
@@ -402,7 +406,7 @@ func restoreConfig(live, backup, catalog string) string {
 	}
 	blocks := []string{}
 	for _, t := range savedScan.tables {
-		if kobashiProvider(providerName(t)) && !existing[providerName(t)] {
+		if managedProvider(providerName(t)) && !existing[providerName(t)] {
 			blocks = append(blocks, strings.TrimRight(saved[t.start:t.end], "\r\n"))
 		}
 	}

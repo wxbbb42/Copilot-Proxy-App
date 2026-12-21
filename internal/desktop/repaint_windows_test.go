@@ -20,6 +20,8 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/bridge"
 )
 
@@ -155,7 +157,7 @@ func TestWindowsLiveHeaderAndNativeStateRepaints(t *testing.T) {
 			}
 			flushNativePaint(w)
 		}
-		if dir := os.Getenv("KOBASHI_UI_CAPTURE_DIR"); dir != "" {
+		if dir := brand.Env("UI_CAPTURE_DIR"); dir != "" {
 			if err := os.MkdirAll(dir, 0700); err != nil {
 				t.Fatal(err)
 			}
@@ -343,7 +345,7 @@ func TestWindowsTrayActionsUseExistingToggleAPI(t *testing.T) {
 // Opt-in interactive harness: real production Win32 controls with synthetic
 // state and a fake transport. It never binds live ports or writes client config.
 func TestWindowsInteractivePreview(t *testing.T) {
-	if os.Getenv("KOBASHI_UI_PREVIEW") != "1" {
+	if brand.Env("UI_PREVIEW") != "1" {
 		t.Skip("opt-in native preview")
 	}
 	w := isolatedPaintWindow(t, 144)

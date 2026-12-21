@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -84,7 +86,7 @@ func (l *desktopLauncher) openGrok(ctx context.Context) (object, error) {
 	if !ready() {
 		return nil, errors.New("bridge_not_ready")
 	}
-	root := filepath.Join(l.Home, ".kobashi", "grok-desktop")
+	root := filepath.Join(l.Home, brand.StateDirectory, "grok-desktop")
 	app := ""
 	for _, candidate := range []string{"/Applications/Grok.app", filepath.Join(l.Home, "Applications", "Grok.app")} {
 		if !l.Exists(filepath.Join(candidate, "Contents", "Info.plist")) || !l.Exists(filepath.Join(candidate, "Contents", "MacOS", "grok-app")) {

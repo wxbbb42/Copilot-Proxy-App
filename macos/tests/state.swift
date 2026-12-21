@@ -8,10 +8,13 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) {
 final class DeferredStatusDelegate: AppDelegate {
     var pending: (([String:Any]?,String?)->Void)?
     var launchPending: (([String:Any]?,String?)->Void)?
+    var reports: [String] = []
+    override func showModelReport(_ message: String) { reports.append(message) }
     var announcements:[String]=[]
     override func postProviderAnnouncement(_ message:String,element:NSView) {announcements.append(message)}
     override func request(_ path: String, body: [String:Any]? = nil, completion: @escaping ([String:Any]?,String?)->Void) {
-        if path=="/api/status" {pending=completion}
+        if path=="/api/models/refresh" {completion(["id":"r1"],nil)}
+        else if path=="/api/status" {pending=completion}
         else if path=="/api/toggle-codex" {completion(["codexEnabled":true],nil)}
         else if path=="/api/claude/open" {launchPending=completion}
         else if path=="/api/settings" {completion(["startAtLogin":false,"closeToTray":true],nil)}
@@ -27,6 +30,18 @@ subject.startupState = .ready
 subject.currentView="connected"
 subject.status=["connected":true,"codexEnabled":false,"claudeEnabled":true,"grokEnabled":true,"workbuddyEnabled":true]
 subject.render()
+let beforeRefresh = subject.status
+let refreshButton=subject.controls["modelRefresh"] as! NSButton
+check(!refreshButton.isHidden && refreshButton.frame.maxX < subject.controls["theme"]!.frame.minX, "Refresh sits beside the theme button")
+subject.refreshModels()
+check(subject.checkingModels && !refreshButton.isEnabled && !subject.busy, "Refreshing models leaves all other actions available")
+subject.pending?(beforeRefresh.merging(["modelRefresh":["id":"r1","running":true]]) { _,new in new },nil)
+check(subject.reports.isEmpty,"No report before the refresh completes")
+subject.refresh()
+subject.pending?(beforeRefresh.merging(["modelRefresh":["id":"r1","running":false,"summary":"Claude updated"]]) { _,new in new },nil)
+check(subject.reports == ["Claude updated"] && refreshButton.isEnabled, "Manual refresh reports completion once")
+subject.receiveModelReport(true)
+check(subject.reports.count == 1, "Polling does not repeat the refresh sheet")
 subject.refresh()
 let stale=subject.pending
 check(subject.refreshing && stale != nil,"Status refresh is held in flight")

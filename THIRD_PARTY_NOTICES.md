@@ -2,7 +2,7 @@
 
 ## CC Switch
 
-Kobashi's Antigravity Enterprise Gateway configuration/model metadata and
+Bifröst's Antigravity Enterprise Gateway configuration/model metadata and
 `@effort` / display-name conventions are adapted from the MIT-licensed CC Switch
 project, particularly `src-tauri/src/live/project/agy.rs` and
 `src-tauri/src/proxy/providers/agy.rs` at commit
@@ -18,8 +18,8 @@ https://github.com/farion1231/cc-switch
 The native Chat route follows CC Switch's same-protocol forwarding and effort
 selection. Copilot model discovery, gateway authentication, tool-name
 compatibility, optional Go GenAI translation, profile ownership and native UI
-integration are implemented for Kobashi. CC Switch does not supply or verify
-Kobashi's complete client integration, account-scoped Copilot catalog,
+integration are implemented for Bifröst. CC Switch does not supply or verify
+Bifröst's complete client integration, account-scoped Copilot catalog,
 WorkBuddy AI 5.12.3 configuration lifecycle, or real-account acceptance.
 
 ## Codex menu icon

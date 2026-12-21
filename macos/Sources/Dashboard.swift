@@ -67,7 +67,7 @@ extension AppDelegate {
     @discardableResult func createWindow() -> Bool {
         if let url=Bundle.main.url(forResource:"native-messages",withExtension:"json"),
            let data=try? Data(contentsOf:url),let messages=try? JSONSerialization.jsonObject(with:data) as? [String:String] {launchMessages=messages}
-        for name in ["github","theme-sun","theme-moon","bifrost","bifrost-template","portal-dark","portal-light","bifrost-mask"] + Provider.all.map(\.id) {
+        for name in ["github","refresh-models","theme-sun","theme-moon","bifrost","bifrost-template","portal-dark","portal-light","bifrost-mask"] + Provider.all.map(\.id) {
             guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
                   let image = NSImage(contentsOf: url) else {
                 showError("The app is missing its \(name) artwork.")
@@ -107,6 +107,7 @@ extension AppDelegate {
         let title = NativeLabel(labelWithString: "Bifröst")
         title.font = .systemFont(ofSize: 20, weight: .bold)
         add(title,key:"title",group:"all",y:22.5,height:23,x:62,width:75.546875)
+        button("Refresh models",key:"modelRefresh",group:"connected",y:19,action:#selector(refreshModels),x:298,width:32,height:32)
         button("Toggle light/dark mode",key:"theme",group:"all",y:19,action:#selector(toggleTheme),x:336,width:32,height:32)
         label("Starting Bifröst…",key:"startingTitle",group:"starting",y:215,height:20,size:14)
         (controls["startingTitle"] as? NativeLabel)?.alignment = .center
@@ -256,6 +257,13 @@ extension AppDelegate {
                 if let field = view as? NativeLabel {field.textColor = view === controls["title"] ? colors.text : colors.muted}
                 view.needsDisplay = true
             }
+        }
+        if let refresh = controls["modelRefresh"] as? NativeButton {
+            let label = checkingModels ? "Checking models…" : "Refresh models"
+            refresh.isEnabled = !busy && !checkingModels && !terminating
+            refresh.toolTip = label
+            refresh.setAccessibilityLabel(label)
+            refresh.needsDisplay = true
         }
         let token = controls["token"] as? NSSecureTextField
         token?.isEnabled = !busy

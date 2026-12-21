@@ -21,6 +21,9 @@ func (a *App) discover(ctx context.Context, force bool) ([]object, error) {
 // Image and external gateways must not authorize a request from expired
 // metadata when refreshing the account's current permissions failed.
 func (a *App) discoverStrict(ctx context.Context, force bool) ([]object, error) {
+	if snapshot, ok := ctx.Value(refreshCatalogKey{}).([]object); ok && !force {
+		return snapshot, nil
+	}
 	return a.discoverCatalog(ctx, force, false)
 }
 func (a *App) discoverCatalog(ctx context.Context, force, allowStale bool) ([]object, error) {
@@ -49,6 +52,9 @@ func (a *App) discoverCatalog(ctx context.Context, force, allowStale bool) ([]ob
 			err = json.Unmarshal(data, &raw)
 			if err == nil && raw.Data == nil {
 				err = errors.New("Copilot model list has no data array")
+			}
+			if err == nil && force && !allowStale && len(raw.Data) == 0 {
+				err = errors.New("Copilot returned an empty model list")
 			}
 			models = raw.Data
 		}
@@ -109,4 +115,4 @@ func (a *App) copilotWithRetry(ctx context.Context, method, path string, body []
 	}
 }
 
-const probeTool = "kobashi_capability_check"
+const probeTool = "bifrost_capability_check"

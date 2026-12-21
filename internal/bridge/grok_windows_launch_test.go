@@ -151,7 +151,7 @@ func TestWindowsGrokBuildLauncherUsesVerifiedIsolatedProfileBesidePersonalWindow
 			values[strings.ToUpper(key)] = value
 		}
 		if values["CURSOR_PRIVATE_INFERENCE_CONFIG"] != config || values[grokBuildGatewayKeyEnv] != "managed-gateway-key" ||
-			values["KOBASHI_GROK_MANAGED_PROFILE"] != "1" || values["USERPROFILE"] != filepath.Join(root, "windows-home") {
+			values["BIFROST_GROK_MANAGED_PROFILE"] != "1" || values["USERPROFILE"] != filepath.Join(root, "windows-home") {
 			t.Fatal("managed environment incomplete", values)
 		}
 		if values["CURSOR_PRIVATE_INFERENCE_API_KEY"] != "" || values["GROK_HOME"] != "" {
@@ -168,7 +168,7 @@ func TestWindowsGrokBuildLauncherUsesVerifiedIsolatedProfileBesidePersonalWindow
 		case windowsGrokBuildIdentity:
 			found := false
 			for _, entry := range env {
-				if payload, ok := strings.CutPrefix(entry, "KOBASHI_GROK_BUILD_CANDIDATES="); ok {
+				if payload, ok := strings.CutPrefix(entry, "BIFROST_GROK_BUILD_CANDIDATES="); ok {
 					var candidates []string
 					found = json.Unmarshal([]byte(payload), &candidates) == nil && contains(candidates, executable)
 				}
@@ -186,7 +186,7 @@ func TestWindowsGrokBuildLauncherUsesVerifiedIsolatedProfileBesidePersonalWindow
 		case windowsGrokBuildActivate:
 			activations++
 			for _, entry := range env {
-				if strings.HasPrefix(entry, "KOBASHI_GROK_BUILD_TARGET=") && strings.Contains(entry, `"pid":42`) {
+				if strings.HasPrefix(entry, "BIFROST_GROK_BUILD_TARGET=") && strings.Contains(entry, `"pid":42`) {
 					return "activated", nil
 				}
 			}

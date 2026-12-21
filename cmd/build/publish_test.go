@@ -15,6 +15,8 @@ func TestAppleSiliconPackageRetiresHistoricalMacArchivesAtomically(t *testing.T)
 	dist, records := filepath.Join(root, "custom-output"), filepath.Join(root, "records")
 	previous := map[string]string{
 		"Kobashi.zip":                    "old universal",
+		"Kobashi-macOS.zip":              "old mac",
+		"Kobashi.exe":                    "old windows",
 		"Kobashi-macOS-arm64.zip":        "old arm",
 		"Bifrost.exe":                    "windows",
 		"SHA256SUMS.txt":                 "old checksums",
@@ -40,7 +42,7 @@ func TestAppleSiliconPackageRetiresHistoricalMacArchivesAtomically(t *testing.T)
 	if err := publishReleases(dist, packages, records, provenance); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"Kobashi.zip", "Kobashi-macOS-arm64.zip"} {
+	for _, name := range []string{"Kobashi.zip", "Kobashi-macOS-arm64.zip", "Kobashi-macOS.zip"} {
 		if _, err := os.Lstat(filepath.Join(dist, name)); !os.IsNotExist(err) {
 			t.Fatal("historical Mac archive remains", name, err)
 		}
@@ -111,4 +113,22 @@ func checkReleaseSums(t *testing.T, dist string, expected []string) {
 	if !reflect.DeepEqual(names, expected) {
 		t.Fatal(names, expected)
 	}
+}
+
+func TestRebrandRetiresOnlyReplacedInstaller(t *testing.T) {
+	dist, built := t.TempDir(), t.TempDir()
+	fixture(t, dist, map[string]string{"Kobashi.exe": "old", "Kobashi-macOS.zip": "keep", "Kobashi-custom.exe": "keep"})
+	fixture(t, built, map[string]string{"Bifrost.exe": "new"})
+	if err := publishReleases(dist, map[string]string{"Bifrost.exe": filepath.Join(built, "Bifrost.exe")}, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dist, "Kobashi.exe")); !os.IsNotExist(err) {
+		t.Fatal("old Windows installer remains", err)
+	}
+	for _, name := range []string{"Kobashi-macOS.zip", "Kobashi-custom.exe"} {
+		if data, err := os.ReadFile(filepath.Join(dist, name)); err != nil || string(data) != "keep" {
+			t.Fatal(name, err)
+		}
+	}
+	checkReleaseSums(t, dist, []string{"Bifrost.exe"})
 }

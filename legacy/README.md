@@ -4,6 +4,8 @@ This directory preserves the JavaScript implementation and behavioral tests from
 Kobashi v2.4.3 (baseline commit `52b60cc`). It is a development oracle for the
 native Go/Cocoa/Win32 implementation.
 
+Historical logos are in [assets](assets/). The reference HTML and shared client icons remain in the root assets directory.
+
 The files here are not included in native Windows or macOS packages and are not
 the current application entry point. Production source lives in `cmd/`,
 `internal/`, and `macos/`. Shared fixtures in the repository's `scripts/`

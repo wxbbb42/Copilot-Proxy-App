@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/winicon"
 )
 
@@ -177,7 +179,7 @@ func build(target, destination, architecture string) error {
 	if err = json.Unmarshal(data, &pkg); err != nil || pkg.Version == "" {
 		return errors.New("package.json must contain the app version")
 	}
-	scratchRoot := os.Getenv("KOBASHI_BUILD_TMPDIR")
+	scratchRoot := brand.Env("BUILD_TMPDIR")
 	if scratchRoot == "" {
 		scratchRoot = os.TempDir()
 	}
@@ -188,7 +190,7 @@ func build(target, destination, architecture string) error {
 	if err = os.MkdirAll(scratchRoot, 0700); err != nil {
 		return err
 	}
-	workspace, err := os.MkdirTemp(scratchRoot, "kobashi-native-build-")
+	workspace, err := os.MkdirTemp(scratchRoot, "bifrost-native-build-")
 	if err != nil {
 		return err
 	}
@@ -222,7 +224,7 @@ func build(target, destination, architecture string) error {
 		cache := os.Getenv(key)
 		if cache == "" {
 			if base, e := os.UserCacheDir(); e == nil {
-				cache = filepath.Join(base, "kobashi-native", strings.ToLower(key))
+				cache = filepath.Join(base, "bifrost-native", strings.ToLower(key))
 			}
 		}
 		if local, e := localPath(cache, source); e == nil && cache != "" {
@@ -316,7 +318,7 @@ func buildPackage(workspace, output string, env []string, version, buildDate str
 		if err = buildMac(workspace, output, env, version, buildDate, plan.Architectures); err != nil {
 			return 0, err
 		}
-		app := filepath.Join(output, "Bifröst.app")
+		app := filepath.Join(output, brand.MacApp)
 		installedBytes, err = unpackedSize(app)
 		if err != nil {
 			return 0, err
@@ -328,7 +330,7 @@ func buildPackage(workspace, output string, env []string, version, buildDate str
 		if err = run(workspace, env, "/usr/bin/ditto", "-x", "-k", filepath.Join(output, name), verification); err != nil {
 			return 0, err
 		}
-		if err = verifyMac(workspace, env, filepath.Join(verification, "Bifröst.app"), version, plan.Architectures, true); err != nil {
+		if err = verifyMac(workspace, env, filepath.Join(verification, brand.MacApp), version, plan.Architectures, true); err != nil {
 			return 0, err
 		}
 	}
@@ -339,7 +341,7 @@ func buildMac(workspace, output string, env []string, version, buildDate string,
 	if err != nil {
 		return err
 	}
-	app := filepath.Join(output, "Bifröst.app", "Contents")
+	app := filepath.Join(output, brand.MacApp, "Contents")
 	binaries := filepath.Join(app, "Resources", "bin")
 	if err := os.MkdirAll(binaries, 0700); err != nil {
 		return err
@@ -362,7 +364,7 @@ func buildMac(workspace, output string, env []string, version, buildDate string,
 	if err := run(workspace, childEnv, "go", "build", "-trimpath", "-ldflags", nativeLinkerFlags(version, buildDate, false), "-o", filepath.Join(binaries, architecture.binary), "./cmd/bifrost"); err != nil {
 		return err
 	}
-	launcher := filepath.Join(app, "MacOS", "bifrost")
+	launcher := filepath.Join(app, "MacOS", brand.Launcher)
 	if err := manifest.compile(workspace, env, workspace, "macos/main.swift", launcher, architecture.swiftArch+"-apple-macos12"); err != nil {
 		return err
 	}
@@ -378,9 +380,10 @@ func buildMac(workspace, output string, env []string, version, buildDate string,
 	macVersion := strings.Join(strings.Split(numericVersion(version), ".")[:3], ".")
 	plist := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>CFBundleName</key><string>Bifröst</string><key>CFBundleDisplayName</key><string>Bifröst</string>
-<key>CFBundleIdentifier</key><string>com.xjin6.kobashi</string><key>CFBundleVersion</key><string>` + macVersion + `</string>
-<key>CFBundleShortVersionString</key><string>` + macVersion + `</string><key>KobashiVersion</key><string>` + version + `</string><key>KobashiBuildDate</key><string>` + buildDate + `</string><key>KobashiArchitectures</key><string>` + strings.Join(architectures, ",") + `</string><key>CFBundleExecutable</key><string>bifrost</string>
+<plist version="1.0"><dict><key>CFBundleName</key><string>` + brand.Name + `</string><key>CFBundleDisplayName</key><string>` + brand.Name + `</string>
+<key>CFBundleIdentifier</key><string>` + brand.BundleID + `</string><key>CFBundleVersion</key><string>` + macVersion + `</string>
+<key>CFBundleShortVersionString</key><string>` + macVersion + `</string><key>BifrostVersion</key><string>` + version + `</string><key>BifrostBuildDate</key><string>` + buildDate + `</string><key>BifrostArchitectures</key><string>` + strings.Join(architectures, ",") + `</string><key>CFBundleExecutable</key><string>` + brand.Launcher + `</string>
+<key>BifrostCore</key><string>` + architecture.binary + `</string>
 <key>CFBundleIconFile</key><string>AppIcon</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string><key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict></dict></plist>`

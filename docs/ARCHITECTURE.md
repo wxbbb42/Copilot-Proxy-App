@@ -34,4 +34,4 @@ The [Cocoa build manifest](../macos/manifest.json) lists shared Swift sources an
 
 ## Compatibility
 
-The application name is Bifröst. Installer filenames use ASCII. The existing bundle ID, startup keys, local state directory, environment names, configuration ownership markers and provider IDs remain stable. These identities allow upgrades to find and restore existing settings. The two app names share one installation state.
+See [naming and compatibility](BRANDING.md) for the complete mapping. The application name is Bifröst. Installer filenames use ASCII. The existing bundle ID, startup keys, local state directory, environment names, configuration ownership markers and provider IDs remain stable. These identities allow upgrades to find and restore existing settings. The two app names share one installation state.

@@ -53,10 +53,13 @@ func FindFastModel(id string, models []object) object {
 	return nil
 }
 
+// VerifiedField is also consumed by the retained compatibility fixtures.
+const VerifiedField = "kobashi_verified"
+
 func ResolveServiceTier(body object, models []object) (object, responses.ModelAlias, object) {
 	verified := []object{}
 	for _, m := range models {
-		if jsonx.Object(m["kobashi_verified"]) != nil {
+		if jsonx.Object(m[VerifiedField]) != nil {
 			verified = append(verified, m)
 		}
 	}

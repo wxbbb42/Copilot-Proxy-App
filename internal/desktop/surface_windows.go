@@ -184,6 +184,13 @@ func (w *Window) rebuildSurface() {
 		visualRoundOpacity(img, scale, bounds, radius, fill, border, opacity)
 	}
 	w.paintPrismBase(img, scale, theme)
+	if w.view == "connected" {
+		if w.highContrast {
+			round(w.visualBounds(idRefreshModels), 8, theme.Button, theme.CodeBorder)
+		} else {
+			round(w.visualBounds(idRefreshModels), 16, visualColor{theme.ButtonHover.RGB, w.hoverAmount(idRefreshModels)}, visualColor{})
+		}
+	}
 	themeHover := w.hoverAmount(idTheme)
 	if w.highContrast {
 		round(w.visualBounds(idTheme), 8, theme.Button, theme.CodeBorder)

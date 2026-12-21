@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
 )
 
 func buildInputs(root string) []string {
@@ -81,6 +83,7 @@ func verifyRuntime(workspace string, env []string, binaryPath, version string) e
 		return fmt.Errorf("native self-test: %w: %s", err, data)
 	}
 	var result struct {
+		Product string `json:"product"`
 		Version string `json:"version"`
 		Runtime string `json:"runtime"`
 		Native  bool   `json:"native"`
@@ -88,13 +91,33 @@ func verifyRuntime(workspace string, env []string, binaryPath, version string) e
 	if err = json.Unmarshal(data, &result); err != nil {
 		return fmt.Errorf("native self-test JSON: %w", err)
 	}
-	if result.Version != version || result.Runtime != "go" || !result.Native {
+	if result.Product != brand.Name || result.Version != version || result.Runtime != "go" || !result.Native {
 		return fmt.Errorf("unexpected native self-test: %s", data)
 	}
 	return nil
 }
 
+// Verify metadata from the final, extracted app before it can be published.
+func verifyMacIdentity(app, version string) error {
+	path := filepath.Join(app, "Contents", "Info.plist")
+	fields := map[string]string{
+		"CFBundleName": brand.Name, "CFBundleDisplayName": brand.Name,
+		"CFBundleIdentifier": brand.BundleID, "CFBundleExecutable": brand.Launcher,
+		"BifrostVersion": version, "BifrostCore": brand.CoreARM64, "BifrostArchitectures": "arm64",
+	}
+	for key, want := range fields {
+		out, err := exec.Command("/usr/bin/plutil", "-extract", key, "raw", "-o", "-", path).Output()
+		if err != nil || strings.TrimSpace(string(out)) != want {
+			return fmt.Errorf("invalid packaged %s (expected %q)", key, want)
+		}
+	}
+	return nil
+}
+
 func verifyMac(workspace string, env []string, app, version string, selected []string, selfTest bool) error {
+	if err := verifyMacIdentity(app, version); err != nil {
+		return err
+	}
 	specs, err := macArchitectures(selected)
 	if err != nil {
 		return err
@@ -113,7 +136,7 @@ func verifyMac(workspace string, env []string, app, version string, selected []s
 		}{filepath.Join(app, "Contents", "Resources", "bin", spec.binary), macho.CpuArm64, spec.goArch})
 		expected[macho.CpuArm64] = true
 	}
-	launcher := filepath.Join(app, "Contents", "MacOS", "bifrost")
+	launcher := filepath.Join(app, "Contents", "MacOS", brand.Launcher)
 	architectures, err := machoArchitectures(launcher)
 	if err != nil {
 		return err
@@ -225,13 +248,8 @@ func verifyWindows(path, version string) error {
 			return fmt.Errorf("missing Windows resource type %d", kind)
 		}
 	}
-	units := utf16.Encode([]rune(version + "\x00"))
-	encoded := make([]byte, len(units)*2)
-	for i, u := range units {
-		binary.LittleEndian.PutUint16(encoded[i*2:], u)
-	}
-	if !bytes.Contains(data, encoded) || !bytes.Contains(data, []byte(`version="`+numericVersion(version)+`"`)) {
-		return errors.New("Windows version or manifest mismatch")
+	if err = verifyWindowsIdentity(data, version); err != nil {
+		return err
 	}
 	info, err := buildinfo.ReadFile(path)
 	if err != nil {
@@ -253,7 +271,7 @@ func recordBuild(source, destination string, plan releasePlan, version string, i
 	if err != nil {
 		return err
 	}
-	value := map[string]any{"product": "Bifröst", "version": version, "target": plan.Target, "architecture": plan.Architecture, "architectures": plan.Architectures, "createdUTC": created.Format(time.RFC3339), "file": plan.Filename, "bytes": info.Size(), "sha256": sum, "sources": sources, "sourceUnchangedDuringBuild": true, "native": true, "runtime": "go", "host": runtime.GOOS + "/" + runtime.GOARCH, "runtimeSelfTest": plan.canSelfTest(runtime.GOOS, runtime.GOARCH), "released": false}
+	value := map[string]any{"product": brand.Name, "version": version, "target": plan.Target, "architecture": plan.Architecture, "architectures": plan.Architectures, "createdUTC": created.Format(time.RFC3339), "file": plan.Filename, "bytes": info.Size(), "sha256": sum, "sources": sources, "sourceUnchangedDuringBuild": true, "native": true, "runtime": "go", "host": runtime.GOOS + "/" + runtime.GOARCH, "runtimeSelfTest": plan.canSelfTest(runtime.GOOS, runtime.GOARCH), "released": false}
 	value["buildDate"] = buildDateStamp(created)
 	if installedBytes <= 0 {
 		installedBytes = info.Size()
@@ -283,4 +301,21 @@ func recordBuild(source, destination string, plan releasePlan, version string, i
 		return err
 	}
 	return replaceRelease(temporary.Name(), filepath.Join(output, plan.provenanceName()))
+}
+
+func verifyWindowsIdentity(data []byte, version string) error {
+	for _, value := range []string{brand.Name, brand.WindowsEXE, version} {
+		units := utf16.Encode([]rune(value + "\x00"))
+		encoded := make([]byte, len(units)*2)
+		for i, u := range units {
+			binary.LittleEndian.PutUint16(encoded[i*2:], u)
+		}
+		if !bytes.Contains(data, encoded) {
+			return fmt.Errorf("missing Windows product metadata %q", value)
+		}
+	}
+	if !bytes.Contains(data, []byte(`name="`+brand.BundleID+`" version="`+numericVersion(version)+`"`)) {
+		return errors.New("Windows assembly identity or version mismatch")
+	}
+	return nil
 }

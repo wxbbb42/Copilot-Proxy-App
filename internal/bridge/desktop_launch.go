@@ -103,15 +103,23 @@ func (a *App) openDesktop(ctx context.Context, name string) (object, error) {
 		return nil, errors.New("invalid_request")
 	}
 	state := a.snapshot()
-	enabled := map[string]bool{
-		"codex":       state.Codex,
-		"claude":      state.Claude,
-		"grok":        state.Grok,
-		"antigravity": state.Antigravity,
-		"workbuddy":   state.WorkBuddy,
-	}
-	if state.Token == "" || !enabled[name] {
+	if state.Token == "" || !state.enabled(name) {
 		return nil, errors.New("bridge_not_ready")
+	}
+	// Other clients already prepare their managed picker before opening.
+	if name == "codex" {
+		if raw, err := a.discoverStrict(ctx, false); err == nil && len(raw) > 0 {
+			a.models.mu.Lock()
+			busy := a.models.queued+a.models.active > 0
+			a.models.mu.Unlock()
+			if !busy {
+				if err := a.models.startRound(ctx, false, raw, false); err == nil {
+					a.models.mu.Lock()
+					a.models.awaitingClient = true
+					a.models.mu.Unlock()
+				}
+			}
+		}
 	}
 	value, _ := appLaunchers.LoadOrStore(a, &desktopLauncher{Platform: runtime.GOOS, Home: a.options.Home, CodexHome: a.options.CodexHome, AntigravityHome: a.antigravityProfileHome(), AntigravityData: a.antigravityElectronData(), Run: boundedLaunch, Start: startDesktop, Exists: desktopExists, Wait: waitLaunch, pending: map[string]*launchOperation{}, Prepare: a.PrepareGrokProfile, PrepareGrokBuild: a.PrepareGrokBuildProfile, NativeAccount: a.nativeAuthPreference, Ready: func() bool { s := a.snapshot(); return s.Token != "" && s.Grok }})
 	launcher := value.(*desktopLauncher)
@@ -585,7 +593,7 @@ func (l *desktopLauncher) openWindowsCodex(ctx context.Context) (object, error) 
 	if len(before) > 0 {
 		target["pid"] = before[0]["pid"]
 	}
-	values := map[string]string{"KOBASHI_CODEX_LAUNCH_TARGET": string(jsonBytes(target))}
+	values := map[string]string{"BIFROST_CODEX_LAUNCH_TARGET": string(jsonBytes(target))}
 	if str(desktop["appId"]) == "" {
 		for key, value := range map[string]string{"CODEX_HOME": l.CodexHome, "CODEX_CLI_PATH": "", "CODEX_APP_SERVER_WS_URL": "", "CODEX_APP_SERVER_USE_LOCAL_DAEMON": "0", "CODEX_APP_SERVER_FORCE_CLI": "", "NO_PROXY": "127.0.0.1,localhost"} {
 			values[key] = value

@@ -14,10 +14,10 @@ import (
 
 func TestImageMCPConfigOwnership(t *testing.T) {
 	base := "model_provider = \"openai\"\n\n[mcp_servers.other]\ncommand = \"other\"\n"
-	command := `C:\Program Files\Kobashi\Kobashi.exe`
+	command := `C:\Program Files\Bifrost\Bifrost.exe`
 	args := []string{"--image-mcp", "quoted value"}
 	live := injectConfigOptions(base, 18921, "/catalog", true, command, args)
-	if !strings.Contains(live, `command = "C:\\Program Files\\Kobashi\\Kobashi.exe"`) || !strings.Contains(live, `KOBASHI_IMAGE_OWNER = "v1"`) || !managedConfig(live) {
+	if !strings.Contains(live, `command = "C:\\Program Files\\Bifrost\\Bifrost.exe"`) || !strings.Contains(live, `KOBASHI_IMAGE_OWNER = "v1"`) || !managedConfig(live) {
 		t.Fatal(live)
 	}
 	if again := injectConfigOptions(live, 18921, "/catalog", true, command, args); again != live {
@@ -122,7 +122,7 @@ func TestProxyEnvironmentReinjectionPreservesUserBypass(t *testing.T) {
 func TestOfflineFirstLaunchKeepsManagedRouteReadyForNextClient(t *testing.T) {
 	a := testApp(t, func(*http.Request) (*http.Response, error) { return nil, errors.New("offline") })
 	a.options.NativeCatalog = func(context.Context, string) ([]object, error) { return nil, nil }
-	a.options.Executable = "/synthetic/Kobashi"
+	a.options.Executable = "/synthetic/Bifrost"
 	a.state = session{Token: "account", Codex: true}
 	if err := a.injectCodex(); err != nil {
 		t.Fatal("offline discovery prevented configuration", err)
@@ -138,7 +138,22 @@ func TestOfflineFirstLaunchKeepsManagedRouteReadyForNextClient(t *testing.T) {
 		t.Fatal("image helper is not bound to this bridge instance", string(live))
 	}
 	catalog, err := os.ReadFile(a.path("codex-model-catalog.json"))
-	if err != nil || !strings.Contains(string(catalog), "kobashi-no-available-models") {
+	if err != nil || !strings.Contains(string(catalog), "bifrost-no-available-models") {
 		t.Fatal("missing safe empty picker", err)
+	}
+}
+
+func TestBrandCommentsRestoreAcrossUpgrades(t *testing.T) {
+	base := "model = \"mine\"\n"
+	current := injectConfigOptions(base, 18921, "/catalog", true, "/bin/bifrost-arm64", []string{"--image-mcp"})
+	if !strings.Contains(current, "# Bifröst default") || !strings.Contains(current, imageMCPMarker) {
+		t.Fatal(current)
+	}
+	legacy := strings.ReplaceAll(current, "# Bifröst", "# Kobashi")
+	for _, live := range []string{legacy, current} {
+		restored := restoreConfig(live, base, "/catalog")
+		if strings.TrimSpace(restored) != strings.TrimSpace(base) {
+			t.Fatal(restored)
+		}
 	}
 }

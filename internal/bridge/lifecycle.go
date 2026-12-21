@@ -129,7 +129,7 @@ func (a *App) startWatcher() {
 				}
 				if started {
 					a.models.mu.Lock()
-					adopt := a.models.sessionStarted && (initial || a.models.awaitingClient)
+					adopt := a.models.sessionStarted && (initial || a.models.awaitingClient || a.models.active+a.models.queued > 0)
 					a.models.awaitingClient = false
 					a.models.mu.Unlock()
 					if !adopt {
@@ -148,6 +148,7 @@ func (a *App) startWatcher() {
 					return
 				case <-timer.C:
 					poll()
+					a.scheduleModelRefresh(false)
 					a.refreshUsage()
 				}
 			}

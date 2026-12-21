@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"testing"
 	"unsafe"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
 )
 
 func captureClient(t *testing.T, hwnd uintptr, width, height int) *image.NRGBA {
@@ -218,7 +220,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 			if background != want {
 				t.Fatalf("%s/%s has an incorrect composited background: %v, want %v", theme, view, background, want)
 			}
-			if dir := os.Getenv("KOBASHI_UI_CAPTURE_DIR"); dir != "" {
+			if dir := brand.Env("UI_CAPTURE_DIR"); dir != "" {
 				if err := os.MkdirAll(dir, 0700); err != nil {
 					t.Fatal(err)
 				}
@@ -366,7 +368,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 			if proc("GetWindowLongW", link.handle, ^uintptr(15))&0x10000 == 0 {
 				t.Fatal("token link lost keyboard focusability")
 			}
-			if dir := os.Getenv("KOBASHI_UI_CAPTURE_DIR"); dir != "" {
+			if dir := brand.Env("UI_CAPTURE_DIR"); dir != "" {
 				path := filepath.Join(dir, fmt.Sprintf("%s-idle-%d-dpi.png", theme, dpi))
 				f, err := os.Create(path)
 				if err != nil {
@@ -417,7 +419,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 				int(quitBounds.Bottom-quitBounds.Top) < 24*dpi/96 {
 				t.Errorf("%s/%d DPI overlaps or clips the Quit link", theme, dpi)
 			}
-			if dir := os.Getenv("KOBASHI_UI_CAPTURE_DIR"); dir != "" {
+			if dir := brand.Env("UI_CAPTURE_DIR"); dir != "" {
 				path := filepath.Join(dir, fmt.Sprintf("%s-settings-%d-dpi.png", theme, dpi))
 				f, err := os.Create(path)
 				if err != nil {

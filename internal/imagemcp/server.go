@@ -22,6 +22,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf16"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
 )
 
 const MaxReference = 20 << 20
@@ -79,7 +81,7 @@ func New(options Options) (*Tool, error) {
 		client = &copy
 	}
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return errors.New("image redirects are disabled") }
-	return &Tool{options, filepath.Join(options.Home, ".kobashi", "generated_images"), client}, nil
+	return &Tool{options, filepath.Join(options.Home, brand.StateDirectory, "generated_images"), client}, nil
 }
 
 type arguments struct {
@@ -348,7 +350,7 @@ func (t *Tool) generate(parent context.Context, raw value) (value, error) {
 		return nil, e
 	}
 	defer root.Close()
-	name := "kobashi-image-" + time.Now().UTC().Format("2006-01-02T15-04-05.000Z") + "-" + rand.Text() + "." + ext
+	name := "bifrost-image-" + time.Now().UTC().Format("2006-01-02T15-04-05.000Z") + "-" + rand.Text() + "." + ext
 	f, e := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if e != nil {
 		return nil, e

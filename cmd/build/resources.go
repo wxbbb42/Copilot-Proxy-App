@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
 )
 
 func put16(b []byte, offset int, value uint16) { binary.LittleEndian.PutUint16(b[offset:], value) }
@@ -59,7 +61,7 @@ func versionResource(version string) []byte {
 		put32(fixed, i*4, n)
 	}
 	children := [][]byte{}
-	for _, pair := range [][2]string{{"FileDescription", "Bifröst"}, {"ProductName", "Bifröst"}, {"FileVersion", version}, {"ProductVersion", version}, {"OriginalFilename", "Bifrost.exe"}} {
+	for _, pair := range [][2]string{{"FileDescription", brand.Name}, {"ProductName", brand.Name}, {"FileVersion", version}, {"ProductVersion", version}, {"OriginalFilename", brand.WindowsEXE}} {
 		units := utf16.Encode([]rune(pair[1] + "\x00"))
 		value := make([]byte, len(units)*2)
 		for i, u := range units {
@@ -106,7 +108,7 @@ func writeWindowsResources(path string, ico []byte, version string) error {
 	}
 	manifest := []byte(`<?xml version="1.0" encoding="UTF-8"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-<assemblyIdentity type="win32" name="com.xjin6.kobashi" version="` + numericVersion(version) + `"/>
+<assemblyIdentity type="win32" name="` + brand.BundleID + `" version="` + numericVersion(version) + `"/>
 <dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="amd64" publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency>
 </assembly>`)
 	resources = append(resources, resource{14, 1, group}, resource{16, 1, versionResource(version)}, resource{24, 1, manifest})

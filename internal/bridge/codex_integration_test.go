@@ -28,6 +28,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
 )
 
 type nativeDiagnostics struct {
@@ -52,7 +54,7 @@ func nativeTestTLS(t *testing.T) (tls.Certificate, []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Kobashi fixture CA"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}
+	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Bifröst fixture CA"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}
 	caDER, err := x509.CreateCertificate(rand.Reader, ca, ca, &key.PublicKey, key)
 	if err != nil {
 		t.Fatal(err)
@@ -88,9 +90,9 @@ func syntheticChatGPTAuth() []byte {
 }
 
 func TestInstalledCodexProviderAuthentication(t *testing.T) {
-	source := os.Getenv("KOBASHI_TEST_CODEX_EXE")
+	source := brand.Env("TEST_CODEX_EXE")
 	if source == "" {
-		t.Skip("set KOBASHI_TEST_CODEX_EXE to opt in to isolated native Codex checks")
+		t.Skip("set BIFROST_TEST_CODEX_EXE to opt in to isolated native Codex checks")
 	}
 	// The live bridge's process watcher must not treat this probe as a user client startup.
 	path := filepath.Join(t.TempDir(), "provider-compat.exe")
@@ -114,7 +116,7 @@ func TestInstalledCodexProviderAuthentication(t *testing.T) {
 			t.Fatalf("sign isolated Codex probe: %v: %s", err, output)
 		}
 	}
-	nativeExecutable := filepath.Join(t.TempDir(), "kobashi-image-probe")
+	nativeExecutable := filepath.Join(t.TempDir(), "bifrost-image-probe")
 	if runtime.GOOS == "windows" {
 		nativeExecutable += ".exe"
 	}
@@ -261,7 +263,7 @@ func TestInstalledCodexProviderAuthentication(t *testing.T) {
 						return obj(message["result"])
 					}
 				}
-				call("initialize", object{"clientInfo": object{"name": "kobashi-compat-test", "version": "1"}, "capabilities": object{"experimentalApi": true}})
+				call("initialize", object{"clientInfo": object{"name": "bifrost-compat-test", "version": "1"}, "capabilities": object{"experimentalApi": true}})
 				fmt.Fprintln(stdin, `{"method":"initialized"}`)
 				account := call("account/read", object{"refreshToken": false})
 				gotChatGPT := nested(account, "account", "type") == "chatgpt"

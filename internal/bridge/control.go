@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/providers"
 )
@@ -23,7 +25,8 @@ func respond(w http.ResponseWriter, status int, v any) {
 // Status is a local snapshot. The first frame must not wait on GitHub usage;
 // refresh it in the background with at most one request per account/cache age.
 func (a *App) control(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("X-Kobashi-Native", "1")
+	w.Header().Set(brand.NativeHeader, "1")
+	w.Header().Set(brand.LegacyNativeHeader, "1")
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if subtle.ConstantTimeCompare([]byte(token), []byte(a.options.ControlToken)) != 1 {
 		respond(w, 401, object{"error": "Native app authorization required"})
@@ -62,6 +65,7 @@ func (a *App) control(w http.ResponseWriter, r *http.Request) {
 			status["antigravityDesktopLaunchSupported"] = true
 			status["workbuddyDesktopLaunchSupported"] = workbuddyDesktopSupported()
 			status["codexModels"] = a.models.status()
+			status["modelRefresh"] = a.modelRefreshStatus()
 			respond(w, 200, status)
 		default:
 			respond(w, 404, object{"error": "Not found"})
@@ -70,6 +74,15 @@ func (a *App) control(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method != "POST" {
 		respond(w, 405, object{"error": "POST required"})
+		return
+	}
+	if r.URL.Path == "/api/models/refresh" {
+		id, err := a.scheduleModelRefresh(true)
+		if err != nil {
+			respond(w, 400, object{"error": err.Error()})
+			return
+		}
+		respond(w, 200, object{"id": id})
 		return
 	}
 	if r.URL.Path == "/api/quit" {

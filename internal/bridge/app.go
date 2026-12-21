@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
 )
@@ -46,6 +48,7 @@ type session struct {
 	Method       string `json:"authMethod"`
 }
 type App struct {
+	modelRefresh                  refreshState // protected by mu
 	workbuddyHistory              *workbuddyChatHistory
 	stateReady                    bool
 	usageRefreshing               bool
@@ -144,7 +147,9 @@ func New(options Options) (*App, error) {
 func (a *App) ControlToken() string    { return a.options.ControlToken }
 func (a *App) ControlURL() string      { return fmt.Sprintf("http://127.0.0.1:%d", a.options.Ports.Control) }
 func (a *App) Closed() <-chan struct{} { return a.closed }
-func (a *App) path(name string) string { return filepath.Join(a.options.Home, ".kobashi", name) }
+func (a *App) path(name string) string {
+	return filepath.Join(a.options.Home, brand.StateDirectory, name)
+}
 func (a *App) report(err error) {
 	if err == nil {
 		return

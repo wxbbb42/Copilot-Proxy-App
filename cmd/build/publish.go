@@ -47,7 +47,7 @@ func publishReleases(destination string, packages map[string]string, recordDir s
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			return "", err
 		}
-		stage, err := os.MkdirTemp(dir, ".kobashi-release-")
+		stage, err := os.MkdirTemp(dir, ".bifrost-release-")
 		if err == nil {
 			stages[dir] = stage
 		}
@@ -123,17 +123,15 @@ func publishReleases(destination string, packages map[string]string, recordDir s
 			}
 		}
 	}
-	// The Apple Silicon package supersedes all historical Mac naming schemes.
-	// Ignore directories and symlinks at those names, as well as extracted apps.
-	if packages[macZIP] != "" {
-		for _, name := range []string{"Kobashi.zip", "Kobashi-macOS-arm64.zip", "Kobashi-macOS-x64.zip"} {
-			path := filepath.Join(destination, name)
-			info, err := os.Lstat(path)
-			if err == nil && info.Mode().IsRegular() {
-				changes = append(changes, releaseFileChange{target: path, backup: filepath.Join(output, name+".old")})
-			} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
+	// Retire the matching old installer only when its replacement is ready.
+	// Preserve unrelated directories, symlinks and extracted applications.
+	for _, name := range supersededInstallers(packages) {
+		path := filepath.Join(destination, name)
+		info, err := os.Lstat(path)
+		if err == nil && info.Mode().IsRegular() {
+			changes = append(changes, releaseFileChange{target: path, backup: filepath.Join(output, name+".old")})
+		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
 		}
 	}
 	sumFile := filepath.Join(output, "SHA256SUMS.txt")

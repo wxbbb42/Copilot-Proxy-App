@@ -86,6 +86,7 @@ func (a *App) disconnect() error {
 	a.usage = nil
 	a.lastEffort = nil
 	a.accountGeneration++
+	a.modelRefresh = refreshState{}
 	a.resetImagesLocked()
 	a.resetServiceLocked("claude")
 	a.resetServiceLocked("grok")

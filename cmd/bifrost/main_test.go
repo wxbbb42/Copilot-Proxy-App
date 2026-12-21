@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
 )
 
 type failedOptionalWriter struct{}
@@ -58,14 +60,14 @@ func TestPackagedHeadlessQuitReleasesPortsAndWritesShutdownLog(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("Windows packaged lifecycle check")
 	}
-	binary := os.Getenv("KOBASHI_PACKAGED_BINARY")
+	binary := brand.Env("PACKAGED_BINARY")
 	if binary == "" {
-		t.Skip("set KOBASHI_PACKAGED_BINARY to the candidate EXE")
+		t.Skip("set BIFROST_PACKAGED_BINARY to the candidate EXE")
 	}
 	offset, home, token := isolatedPortOffset(t), t.TempDir(), "isolated-control-token"
 	controlPort := 18922 + offset
 	command := exec.Command(binary, "--no-open", "--home", home, "--port-offset", fmt.Sprint(offset), "--no-startup-registration")
-	command.Env = append(os.Environ(), "KOBASHI_CONTROL_TOKEN="+token)
+	command.Env = append(os.Environ(), "BIFROST_CONTROL_TOKEN="+token)
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	if err := command.Start(); err != nil {
@@ -119,7 +121,7 @@ func TestPackagedHeadlessQuitReleasesPortsAndWritesShutdownLog(t *testing.T) {
 			t.Fatal("listener remains after Quit", port)
 		}
 	}
-	logData, err := os.ReadFile(filepath.Join(home, ".kobashi", "kobashi.log"))
+	logData, err := os.ReadFile(filepath.Join(home, brand.StateDirectory, brand.LogFile))
 	if err != nil {
 		t.Fatal(err)
 	}

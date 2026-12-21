@@ -23,19 +23,19 @@ if [ "$icon_scratch_root" != "/private/tmp" ]; then
   echo "The native icon check requires local /private/tmp scratch." >&2
   exit 1
 fi
-icon_scratch_dir="$(mktemp -d "$icon_scratch_root/kobashi-icon-check-XXXXXX")"
+icon_scratch_dir="$(mktemp -d "$icon_scratch_root/bifrost-icon-check-XXXXXX")"
 case "$icon_scratch_dir" in
   "$icon_repo_root"|"$icon_repo_root"/*|*/OneDrive*|*/onedrive*|*/Library/CloudStorage/*)
     echo "Icon compilation scratch must be outside the checkout and cloud storage." >&2
     exit 1 ;;
-  "$icon_scratch_root"/kobashi-icon-check-*) ;;
+  "$icon_scratch_root"/bifrost-icon-check-*) ;;
   *) echo "Unexpected native icon scratch directory." >&2; exit 1 ;;
 esac
 cleanup_icon_scratch() {
   # Remove only this invocation's mktemp directory, and reject a replaced
   # symlink before recursive cleanup.
   case "$icon_scratch_dir" in
-    "$icon_scratch_root"/kobashi-icon-check-*)
+    "$icon_scratch_root"/bifrost-icon-check-*)
       if [ -d "$icon_scratch_dir" ] && [ ! -L "$icon_scratch_dir" ] && \
          [ "$(cd "$icon_scratch_dir" && pwd -P)" = "$icon_scratch_dir" ]; then
         rm -rf -- "$icon_scratch_dir"

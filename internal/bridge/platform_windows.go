@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
 )
 
 var advapi = syscall.NewLazyDLL("advapi32.dll")
@@ -139,7 +141,7 @@ func configureStartup(options Options, enabled bool) error {
 		command := `"` + executable + `" --startup`
 		value = &command
 	}
-	return registryWrite(`Software\Microsoft\Windows\CurrentVersion\Run`, "Kobashi", value)
+	return registryWrite(`Software\Microsoft\Windows\CurrentVersion\Run`, brand.StartupValue, value)
 }
 func systemProxy() (*url.URL, error) {
 	path := `Software\Microsoft\Windows\CurrentVersion\Internet Settings`

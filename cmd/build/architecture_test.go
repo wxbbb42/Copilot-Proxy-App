@@ -34,7 +34,7 @@ func TestReleaseArchitecturePlansSupportAppleSiliconAndWindows(t *testing.T) {
 				t.Fatal(specs, err)
 			}
 			for i, s := range specs {
-				if s.goArch != tc.arches[i] || !strings.HasPrefix(s.binary, "kobashi-") {
+				if s.goArch != tc.arches[i] || s.binary != "bifrost-arm64" {
 					t.Fatal(s)
 				}
 			}

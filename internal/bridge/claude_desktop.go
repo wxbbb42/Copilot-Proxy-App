@@ -341,7 +341,7 @@ func (a *App) prepareClaudeDesktop(ctx context.Context, refresh bool) error {
 	return a.applyClaudeDesktop(clauderoutes.BuildRoutes(raw), refresh)
 }
 
-// The launcher owns the action lock. Only prepare the Kobashi picker if the
+// The launcher owns the action lock. Only prepare the Bifröst picker if the
 // user is still using it. A prior CLI-only install may have no journal yet.
 func (a *App) refreshClaudeBeforeOpen(ctx context.Context) error {
 	state := a.snapshot()
@@ -376,6 +376,9 @@ func (a *App) applyClaudeDesktop(routes []clauderoutes.Route, refresh bool) erro
 	return a.applyClaudeDesktopLocked(routes, refresh)
 }
 func (a *App) applyClaudeDesktopLocked(routes []clauderoutes.Route, refresh bool) error {
+	return a.updateClaudeDesktopLocked(routes, refresh, nil)
+}
+func (a *App) updateClaudeDesktopLocked(routes []clauderoutes.Route, refresh bool, applied *bool) error {
 	journal := a.path("claude-desktop-state.json")
 	state, err := readDesktopObject(journal)
 	if err != nil {
@@ -488,7 +491,7 @@ func (a *App) applyClaudeDesktopLocked(routes []clauderoutes.Route, refresh bool
 		}
 	} else if account != "" && cached["account"] == catalog.Digest(account) {
 		delete(nextProfile, "inferenceModels")
-		// Copy only Kobashi's stable presentation fields while offline.
+		// Copy only Bifröst's stable presentation fields while offline.
 		// The live gateway still resolves all inference against its raw catalog.
 		var rows []any
 		for _, item := range arr(cached["models"]) {
@@ -513,7 +516,11 @@ func (a *App) applyClaudeDesktopLocked(routes []clauderoutes.Route, refresh bool
 		}
 	}
 	if refresh {
-		return writeDesktopChange(target.Profile, profile, nextProfile, false)
+		err := writeDesktopChange(target.Profile, profile, nextProfile, false)
+		if applied != nil {
+			*applied = err == nil
+		}
+		return err
 	}
 	entries := arr(meta["entries"])
 	updated := []any{}

@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	"github.com/wxbbb42/Copilot-Proxy-App/assets"
 	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
@@ -25,9 +27,9 @@ import (
 // generated local key and a fake Copilot transport. No account credentials,
 // installed client configuration, live bridge ports or paid inference are used.
 func TestAntigravityNativeGatewayContract(t *testing.T) {
-	binary := os.Getenv("KOBASHI_ANTIGRAVITY_BIN")
+	binary := brand.Env("ANTIGRAVITY_BIN")
 	if binary == "" {
-		t.Skip("set KOBASHI_ANTIGRAVITY_BIN to an official agy executable for the isolated native check")
+		t.Skip("set BIFROST_ANTIGRAVITY_BIN to an official agy executable for the isolated native check")
 	}
 	for _, protocol := range []string{"openai", "genai"} {
 		t.Run(protocol, func(t *testing.T) { checkAntigravityCLI(t, binary, protocol) })
@@ -52,7 +54,7 @@ func checkAntigravityCLI(t *testing.T, binary, protocol string) {
 			return nil, fmt.Errorf("unexpected model/effort: %v / %v", body["model"], body["reasoning_effort"])
 		}
 		calls.Add(1)
-		message := object{"content": "KOBASHI_ANTIGRAVITY_OK"}
+		message := object{"content": "BIFROST_ANTIGRAVITY_OK"}
 		finish := "stop"
 		if phase.Load() == 0 {
 			names := []string{}
@@ -91,7 +93,7 @@ func checkAntigravityCLI(t *testing.T, binary, protocol string) {
 				t.Errorf("file result did not match its call: call=%q result=%q signature=%t", callID, resultID, strings.Contains(wire, "c3ludGhldGlj"))
 				return response(400, object{"error": object{"message": "invalid fixture tool history"}}), nil
 			}
-			if phase.Load() == 1 && !strings.Contains(wire, "KOBASHI_TOOL_FIXTURE") {
+			if phase.Load() == 1 && !strings.Contains(wire, "BIFROST_TOOL_FIXTURE") {
 				return nil, fmt.Errorf("native file result missing")
 			}
 			if phase.Load() == 2 && (!strings.Contains(wire, "data:image/png;base64,") || r.Header.Get("Copilot-Vision-Request") != "true") {
@@ -124,7 +126,7 @@ func checkAntigravityCLI(t *testing.T, binary, protocol string) {
 	}
 	textFixture = filepath.Join(work, "fixture.txt")
 	imageFixture = filepath.Join(work, "fixture.png")
-	if err := os.WriteFile(textFixture, []byte("KOBASHI_TOOL_FIXTURE"), 0600); err != nil {
+	if err := os.WriteFile(textFixture, []byte("BIFROST_TOOL_FIXTURE"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(imageFixture, assets.Antigravity, 0600); err != nil {
@@ -174,14 +176,14 @@ func checkAntigravityCLI(t *testing.T, binary, protocol string) {
 	}
 	t.Log("Native agy models accepted the generated gateway catalog")
 	out := run("--model=gemini-4-neon@high", "--disable-slash-commands", "--print-timeout=45s", "--output-format=json", "--print=Say hello briefly. Do not call tools.")
-	if !strings.Contains(out, "KOBASHI_ANTIGRAVITY_OK") || calls.Load() == 0 {
+	if !strings.Contains(out, "BIFROST_ANTIGRAVITY_OK") || calls.Load() == 0 {
 		t.Fatal("native client did not receive the upstream assistant response", out, calls.Load())
 	}
 	t.Logf("Native agy completed through the isolated bridge (%d mock Copilot requests)", calls.Load())
 	for _, effort := range []string{"low", "medium", "xhigh"} {
 		expectedEffort.Store(effort)
 		out = run("--model=gemini-4-neon@"+effort, "--disable-slash-commands", "--print-timeout=45s", "--output-format=json", "--print=Say hello briefly. Do not call tools.")
-		if !strings.Contains(out, "KOBASHI_ANTIGRAVITY_OK") {
+		if !strings.Contains(out, "BIFROST_ANTIGRAVITY_OK") {
 			t.Fatalf("native effort %s failed: %s", effort, out)
 		}
 	}
@@ -197,7 +199,7 @@ func checkAntigravityCLI(t *testing.T, binary, protocol string) {
 		phase.Store(scenario.id)
 		phaseCalls.Store(0)
 		out = run("--model=gemini-4-neon@high", "--disable-slash-commands", "--print-timeout=45s", "--output-format=json", "--print=Read "+scenario.path+" and report the marker. Only read that file.")
-		if !strings.Contains(out, "KOBASHI_ANTIGRAVITY_OK") || phaseCalls.Load() != 2 {
+		if !strings.Contains(out, "BIFROST_ANTIGRAVITY_OK") || phaseCalls.Load() != 2 {
 			t.Fatalf("native %s failed: calls=%d, output=%s", scenario.name, phaseCalls.Load(), out)
 		}
 		t.Logf("Native %s round-trip passed (%s)", scenario.name, protocol)

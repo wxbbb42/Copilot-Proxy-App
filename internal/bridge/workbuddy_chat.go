@@ -40,7 +40,7 @@ type workbuddyChatHistory struct {
 }
 
 type workbuddyChatEnvelope struct {
-	Kobashi    string            `json:"kobashi"`
+	Version    string            `json:"kobashi"`
 	Model      string            `json:"model"`
 	Opaque     string            `json:"opaque,omitempty"`
 	Signatures map[string]string `json:"signatures,omitempty"`

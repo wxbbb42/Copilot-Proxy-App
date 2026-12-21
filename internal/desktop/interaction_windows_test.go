@@ -9,7 +9,7 @@ import (
 
 func TestAboutTextOwnsRemovedMainWindowMetadata(t *testing.T) {
 	got := aboutText("3.1.1", "2026-12-09")
-	for _, want := range []string{"Bifröst v3.1.1", "Released 2026-12-09", "Based on Kobashi by xjin6", "https://github.com/wxbbb42/Copilot-Proxy-App"} {
+	for _, want := range []string{"Bifröst v3.1.1", "Released 2026-12-09", "Original work by xjin6", "https://github.com/wxbbb42/Copilot-Proxy-App"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("About text missing %q: %q", want, got)
 		}
@@ -128,5 +128,22 @@ func TestDisconnectKeepsDangerSemanticsWithoutBrightFullBorder(t *testing.T) {
 	fill, border = disconnectAlphas(1, true)
 	if fill != 0 || border != 1 {
 		t.Fatal("High Contrast lost its full semantic edge", fill, border)
+	}
+}
+
+func TestRefreshStatusIsScopedToManualAction(t *testing.T) {
+	w := &Window{status: map[string]any{"connected": true, "modelRefresh": map[string]any{"id": "r1", "running": true}}}
+	if !w.checkingModels() {
+		t.Fatal("automatic refresh did not disable a duplicate request")
+	}
+	w.pendingModelRefresh = "r1"
+	w.receiveModelReport()
+	if w.pendingModelRefresh == "" {
+		t.Fatal("premature report")
+	}
+	w.status["modelRefresh"] = map[string]any{"id": "r2", "running": false}
+	w.receiveModelReport()
+	if w.checkingModels() {
+		t.Fatal("obsolete refresh survived account switch")
 	}
 }

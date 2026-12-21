@@ -98,7 +98,11 @@ func TestExistingBehaviorParity(t *testing.T) {
 			expected := f.Expected
 			switch f.Operation {
 			case "injectCodexConfig":
-				// Keep the legacy fixture intact apart from our provider display name.
+				// Only the provider display name and newly written brand comments change.
+				if !hasRoot(scanToml(str(arg(0))), "model_catalog_json") {
+					expected = strings.ReplaceAll(str(expected), "# Kobashi default", "# Bifröst default")
+				}
+				expected = strings.ReplaceAll(str(expected), legacyImageMCPMarker, imageMCPMarker)
 				expected = strings.Replace(str(expected), `name = "Kobashi"`, `name = "Bifröst"`, 1)
 				opts := obj(arg(2))
 				mcp := obj(opts["imageMcp"])

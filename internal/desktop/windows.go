@@ -18,6 +18,8 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
+
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/bridge"
 )
 
@@ -54,6 +56,7 @@ const (
 	idOpenAntigravity
 	idWorkBuddy
 	idOpenWorkBuddy
+	idRefreshModels
 )
 
 const (
@@ -121,6 +124,7 @@ type event struct {
 	revision uint64
 }
 type Window struct {
+	pendingModelRefresh                                                                        string
 	copiedUntil                                                                                time.Time
 	usageFrom, usageTarget                                                                     float64
 	usageAt                                                                                    time.Time
@@ -184,7 +188,10 @@ func ShowError(message string) {
 	proc("MessageBoxW", 0, uintptr(unsafe.Pointer(wide(message))), uintptr(unsafe.Pointer(wide("Bifröst"))), 0x10)
 }
 func FocusExisting() bool {
-	h := proc("FindWindowW", uintptr(unsafe.Pointer(wide("KobashiNativeWindow"))), 0)
+	h := proc("FindWindowW", uintptr(unsafe.Pointer(wide("BifrostNativeWindow"))), 0)
+	if h == 0 {
+		h = proc("FindWindowW", uintptr(unsafe.Pointer(wide(brand.LegacyWindowClass))), 0)
+	}
 	if h == 0 {
 		return false
 	}
@@ -255,6 +262,7 @@ func (w *Window) build() error {
 		style                   uintptr
 	}{
 		{"STATIC", "Bifröst", "all", 1, 28, 20, 170, 28, 0},
+		{"BUTTON", "Refresh &models", "connected", idRefreshModels, 298, 19, 32, 32, 0x10000},
 		{"BUTTON", "Toggle light/dark &mode", "all", idTheme, 336, 19, 32, 32, 0x10000},
 		{"STATIC", "Starting Bifröst…", "starting", idStartingTitle, 32, 215, 336, 20, 1},
 		{"STATIC", "Restoring your saved connection.", "starting", idStartingDetail, 32, 243, 336, 18, 1},
@@ -513,6 +521,9 @@ func (w *Window) render() {
 			if w.view == "starting" {
 				enabled = 0
 			}
+			if c.id == idRefreshModels && w.checkingModels() {
+				enabled = 0
+			}
 			if c.id == idLogin && w.tokenValue() == "" {
 				enabled = 0
 			}
@@ -597,6 +608,7 @@ func (w *Window) accept(e event) {
 		}
 		if e.value != nil {
 			w.status = e.value
+			w.receiveModelReport()
 			w.captureAboutMetadata(e.value)
 			w.view = dashboardViewForStatus(w.view, w.status)
 		}
@@ -614,6 +626,9 @@ func (w *Window) accept(e event) {
 	w.notice = ""
 	if e.err != nil {
 		w.notice = e.err.Error()
+		if e.path == "/api/models/refresh" {
+			w.showModelReport(e.err.Error())
+		}
 		if launchName(e.path) != "" {
 			w.launchErrorID = launcherID(e.path)
 			w.noticeUntil = time.Now().Add(6 * time.Second)
@@ -628,6 +643,9 @@ func (w *Window) accept(e event) {
 		return
 	}
 	switch e.path {
+	case "/api/models/refresh":
+		w.pendingModelRefresh = text(e.value["id"])
+		w.refresh()
 	case "/api/start":
 		if code := text(e.value["user_code"]); code != "" {
 			w.code = code
@@ -793,6 +811,10 @@ func (w *Window) command(id int) {
 		}
 		checked := proc("SendMessageW", w.control(id), 0xf0, 0, 0) == 1
 		w.post("/api/settings", map[string]any{key: checked})
+	case idRefreshModels:
+		if !w.checkingModels() {
+			w.post("/api/models/refresh", map[string]any{})
+		}
 	case idTheme:
 		mode := nextAppearance(text(w.status["appearance"]), systemDark())
 		w.post("/api/appearance", map[string]any{"appearance": mode})
@@ -1168,13 +1190,13 @@ func Run(app *bridge.App, hidden bool) error {
 	}
 	w.fonts()
 	w.updateIcons()
-	class := windowClass{Procedure: syscall.NewCallback(windowProc), Icon: w.icon, SmallIcon: w.smallIcon, Cursor: proc("LoadCursorW", 0, 32512), Background: 6, Name: wide("KobashiNativeWindow")}
+	class := windowClass{Procedure: syscall.NewCallback(windowProc), Icon: w.icon, SmallIcon: w.smallIcon, Cursor: proc("LoadCursorW", 0, 32512), Background: 6, Name: wide("BifrostNativeWindow")}
 	class.Size = uint32(unsafe.Sizeof(class))
 	if atom, _, err := user.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&class))); atom == 0 {
 		return err
 	}
-	defer user.NewProc("UnregisterClassW").Call(uintptr(unsafe.Pointer(wide("KobashiNativeWindow"))), 0)
-	h, _, err := user.NewProc("CreateWindowExW").Call(0x10000, uintptr(unsafe.Pointer(wide("KobashiNativeWindow"))), uintptr(unsafe.Pointer(wide("Bifröst"))), 0x02ca0000, 100, 100, 400, dashboardHeight, 0, 0, 0, 0)
+	defer user.NewProc("UnregisterClassW").Call(uintptr(unsafe.Pointer(wide("BifrostNativeWindow"))), 0)
+	h, _, err := user.NewProc("CreateWindowExW").Call(0x10000, uintptr(unsafe.Pointer(wide("BifrostNativeWindow"))), uintptr(unsafe.Pointer(wide("Bifröst"))), 0x02ca0000, 100, 100, 400, dashboardHeight, 0, 0, 0, 0)
 	if h == 0 {
 		return err
 	}

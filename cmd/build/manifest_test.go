@@ -1,10 +1,11 @@
 package main
 
 import (
-	"github.com/wxbbb42/Copilot-Proxy-App/internal/providers"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/providers"
 )
 
 func TestSharedCocoaInputs(t *testing.T) {
@@ -36,7 +37,7 @@ func TestSharedCocoaInputs(t *testing.T) {
 	for _, asset := range m.Resources {
 		check(filepath.Join("assets", asset))
 	}
-	required := []string{"native-messages.json", "providers.json", "github.png", "theme-sun.png", "theme-moon.png", "bifrost.png", "bifrost-template.png", "portal-dark.png", "portal-light.png", "bifrost-mask.png"}
+	required := []string{"native-messages.json", "providers.json", "github.png", "theme-sun.png", "refresh-models.png", "theme-moon.png", "bifrost.png", "bifrost-template.png", "portal-dark.png", "portal-light.png", "bifrost-mask.png"}
 	for _, p := range providers.All() {
 		required = append(required, p.ID+".png", p.Menu+".png")
 	}

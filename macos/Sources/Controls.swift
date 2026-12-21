@@ -133,6 +133,11 @@ final class NativeButton: NSButton {
         case "claude", "codex", "grok", "antigravity", "workbuddy":
             nativeText(title,in:NSRect(x:57,y:8,width:190,height:15),font:.systemFont(ofSize:12),color:c.muted)
             let on = state == .on
+            if on, let additions = owner?.modelRefresh["added"] as? [String: Int],
+               let count = additions[key], count > 0 {
+                nativeText("+\(count) new", in: NSRect(x: 200, y: 18, width: 65, height: 16),
+                           font: .systemFont(ofSize: 11, weight: .semibold), color: c.accent, alignment: .right)
+            }
             let launch = owner?.providerLaunchStatus[key]
             let value = launch == .opening ? "Opening…" : launch == .failed ? "Open failed" : launch == .restartRequired ? "Restart required" : on ? "Active" : "Paused"
             let dotColor = launch == .failed || launch == .restartRequired ? c.danger : launch == .opening || on ? c.dot:c.dotGray
@@ -188,12 +193,18 @@ final class NativeButton: NSButton {
             let baseBorder=key == "theme" || key == "copy" ? c.codeBorder:c.buttonBorder
             let border=key=="copy" && owner?.copied == true ? c.dot:primary ? c.on:connection ? c.danger.withAlphaComponent(disconnectBorderAlpha(progress)):baseBorder.blended(withFraction:progress,of:c.hoverBorder)!
             let radius:CGFloat=key == "theme" || key == "disconnect" ? 8:key == "copy" ? 6:10
-            if key == "theme" && owner?.increaseContrastRequested != true {
+            if (key == "theme" || key == "modelRefresh") && owner?.increaseContrastRequested != true {
                 rounded(bounds, radius: 16, fill: c.hover.withAlphaComponent(progress), border: .clear)
             } else {
                 rounded(bounds,radius:radius,fill:fill,border:border)
             }
-            if key == "theme" {
+            if key == "modelRefresh" {
+                if owner?.checkingModels == true {
+                    nativeText("•••", in: NSRect(x:0,y:7,width:32,height:18), font: font, color: c.accent, alignment: .center)
+                } else {
+                    owner?.drawArtwork("refresh-models", in: NSRect(x: 7, y: 7, width: 18, height: 18), tint: c.muted)
+                }
+            } else if key == "theme" {
                 owner?.drawArtwork(NativeColors.dark ? "theme-moon":"theme-sun",in:NSRect(x:8,y:8,width:16,height:16),tint:c.muted)
             } else if key == "settings" {
                 let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua

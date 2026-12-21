@@ -12,20 +12,21 @@ struct NativeColors {
 
     static var dark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
     static func rgba(_ value: UInt32, _ alpha: CGFloat) -> NSColor { rgb(value).withAlphaComponent(alpha) }
-    var onInk: NSColor { Self.dark ? Self.rgb(0x291907) : .white }
-    var card: NSColor { Self.dark ? Self.rgba(0x100e0d,0.85) : Self.rgba(0xffffff,0.9) }
-    var buttonBorder: NSColor { Self.dark ? Self.rgba(0x5b4a3b,0.8) : Self.rgba(0x906137,0.25) }
-    var hoverBorder: NSColor { Self.dark ? Self.rgba(0xffd28b,0.3) : Self.rgba(0xa86220,0.5) }
-    var codeBorder: NSColor { Self.dark ? Self.rgba(0x5b4a3b,0.6) : Self.rgba(0x906137,0.15) }
-    var tileBorder: NSColor { Self.dark ? Self.rgba(0x675848,0.5) : Self.rgba(0x906137,0.15) }
-    var badgeBorder: NSColor { Self.dark ? Self.rgba(0xffd28b,0.2) : Self.rgba(0xa86220,0.25) }
-    var badgeText: NSColor { Self.dark ? Self.rgb(0xffd28b) : Self.rgb(0x814410) }
-    var toggleBorder: NSColor { Self.dark ? Self.rgb(0x5b4a3b) : Self.rgb(0xa99b8c) }
-    var dot: NSColor { Self.dark ? Self.rgb(0xffd28b) : Self.rgb(0xab621b) }
-    var dotGray: NSColor { Self.dark ? Self.rgb(0x766b61) : Self.rgb(0xa99b8c) }
-    var dotShadow: NSColor { Self.dark ? Self.rgba(0xffd28b,0.35) : Self.rgba(0xab621b,0.4) }
+    static let launcherGlow = rgb(0xf6cd79)
+    var onInk: NSColor { Self.dark ? Self.rgb(0x15171b) : .white }
+    var card: NSColor { Self.dark ? Self.rgba(0x101114,0.85) : Self.rgba(0xffffff,0.9) }
+    var buttonBorder: NSColor { Self.dark ? Self.rgba(0x43464e,0.8) : Self.rgba(0x606775,0.25) }
+    var hoverBorder: NSColor { Self.dark ? Self.rgba(0xf3e2cb,0.3) : Self.rgba(0x555f70,0.5) }
+    var codeBorder: NSColor { Self.dark ? Self.rgba(0x43464e,0.6) : Self.rgba(0x606775,0.15) }
+    var tileBorder: NSColor { Self.dark ? Self.rgba(0x4a4d55,0.5) : Self.rgba(0x606775,0.15) }
+    var badgeBorder: NSColor { Self.dark ? Self.rgba(0xf3e2cb,0.2) : Self.rgba(0x555f70,0.25) }
+    var badgeText: NSColor { Self.dark ? Self.rgb(0xf3e2cb) : Self.rgb(0x343c48) }
+    var toggleBorder: NSColor { Self.dark ? Self.rgb(0x43464e) : Self.rgb(0x898f99) }
+    var dot: NSColor { Self.dark ? Self.rgb(0xf3e2cb) : Self.rgb(0x343c48) }
+    var dotGray: NSColor { Self.dark ? Self.rgb(0x727781) : Self.rgb(0x898f99) }
+    var dotShadow: NSColor { Self.dark ? Self.rgba(0xf3e2cb,0.35) : Self.rgba(0x343c48,0.4) }
     var onShadow: NSColor { on.withAlphaComponent(Self.dark ? 0.25 : 0.3) }
-    var spinnerBorder: NSColor {Self.dark ? Self.rgba(0x5b4a3b,0.8):Self.rgba(0x906137,0.2)}
+    var spinnerBorder: NSColor {Self.dark ? Self.rgba(0x43464e,0.8):Self.rgba(0x606775,0.2)}
 
     static func rgb(_ value: UInt32) -> NSColor {
         NSColor(srgbRed: CGFloat((value >> 16) & 255) / 255,
@@ -36,15 +37,15 @@ struct NativeColors {
     static var current: NativeColors {
         let dark = Self.dark
         let c: [NSColor] = dark
-            ? [rgb(0x100e0d),rgb(0xfff7eb),rgb(0xbfb3a5),rgba(0x312b26,0.85),rgba(0x5b4a3b,0.5),rgba(0x312b26,0.8),rgba(0x5b4a3b,0.8),rgba(0x191512,0.8),rgb(0xffd28b),rgb(0xe69b54),rgb(0xff9486),rgb(0x312b26),rgb(0xf5ba6d),rgba(0x3e352e,0.55),rgba(0xffd28b,0.1)]
-            : [rgb(0xfaf6ef),rgb(0x2a1c14),rgb(0x706052),rgba(0xf6ecdc,0.6),rgba(0x906137,0.12),rgba(0xffffff,0.9),rgba(0xf6ecdc,0.9),rgba(0xf6ecdc,0.8),rgb(0x884914),rgb(0x9e5720),rgb(0xb13527),rgb(0xe2d9cc),rgb(0x995312),rgba(0xffffff,0.9),rgba(0xa86220,0.1)]
+            ? [rgb(0x101114),rgb(0xf4f5f7),rgb(0xa2a6ae),rgba(0x292b31,0.85),rgba(0x43464e,0.5),rgba(0x292b31,0.8),rgba(0x43464e,0.8),rgba(0x1a1c21,0.8),rgb(0xf3e2cb),rgb(0xd9c5ad),rgb(0xff857d),rgb(0x292b31),rgb(0xe4e6ea),rgba(0x22242a,0.55),rgba(0xf3e2cb,0.1)]
+            : [rgb(0xf9fafb),rgb(0x141619),rgb(0x5f6570),rgba(0xe8ebef,0.6),rgba(0x606775,0.12),rgba(0xffffff,0.9),rgba(0xe8ebef,0.9),rgba(0xe8ebef,0.8),rgb(0x343c48),rgb(0x505866),rgb(0xb52b2a),rgb(0xd7dbe0),rgb(0x282d35),rgba(0xffffff,0.9),rgba(0x555f70,0.1)]
         let high = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         return NativeColors(background: c[0], text: c[1], muted: high ? c[1] : c[2], panel: c[3],
                             border: high ? c[1] : c[4], button: c[5], hover: c[6], input: c[7],
                             accent: c[8], secondary: c[9], danger: c[10], track: c[11],
                             on: c[12], tile: c[13], badge: c[14],
-                            connected: high ? c[1] : rgb(dark ? 0xffd28b : 0x884914),
-                            disconnected: high ? c[1] : rgb(dark ? 0xa99b8c : 0x766659))
+                            connected: high ? c[1] : rgb(dark ? 0xf3e2cb : 0x343c48),
+                            disconnected: high ? c[1] : rgb(dark ? 0x898f99 : 0x6c7178))
     }
 }
 
@@ -63,8 +64,8 @@ func cssPulse(_ time: Double)->CGFloat {
     let phase=time.truncatingRemainder(dividingBy:2)
     return CGFloat(phase<1 ? 1-0.5*cssEase(phase) : 0.5+0.5*cssEase(phase-1))
 }
-func disconnectFillAlpha(_ progress:CGFloat)->CGFloat {0.055*progress}
-func disconnectBorderAlpha(_ progress:CGFloat)->CGFloat {0.24+0.36*progress}
+func disconnectFillAlpha(_ progress:CGFloat)->CGFloat {0.09*progress}
+func disconnectBorderAlpha(_ progress:CGFloat)->CGFloat {0.24*progress}
 func nextThemeMode(currentDark:Bool,systemDark:Bool)->String {
     let nextDark = !currentDark
     return nextDark==systemDark ? "system":nextDark ? "dark":"light"

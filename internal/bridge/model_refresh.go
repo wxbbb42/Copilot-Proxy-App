@@ -28,6 +28,7 @@ const modelRefreshInterval = 6 * time.Hour
 
 // Published results are immutable. Reset the entire state on account changes.
 type refreshState struct {
+	reopen   map[string]bool
 	id       string
 	running  bool
 	next     int64
@@ -75,7 +76,7 @@ func (a *App) modelRefreshStatus() object {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	r := a.modelRefresh
-	return object{"id": r.id, "running": r.running, "summary": r.summary, "added": r.added}
+	return object{"id": r.id, "running": r.running, "summary": r.summary, "added": r.added, "reopen": r.reopen}
 }
 
 // Use wall time so the first watcher tick after sleep catches up. Manual
@@ -104,6 +105,10 @@ func (a *App) scheduleModelRefresh(manual bool) (string, error) {
 }
 
 func (a *App) runModelRefresh(id string, manual bool, generation uint64, prior []object, previous refreshState) {
+	reopen := maps.Clone(previous.reopen)
+	if reopen == nil {
+		reopen = map[string]bool{}
+	}
 	baseline := previous.baseline
 	unseen := previous.unseen
 	defer a.wg.Done()
@@ -114,7 +119,7 @@ func (a *App) runModelRefresh(id string, manual bool, generation uint64, prior [
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if a.modelRefresh.id == id && a.accountGeneration == generation {
-			a.modelRefresh = refreshState{id: id, next: time.Now().Add(next).Unix(), summary: summary, added: added, baseline: baseline, unseen: unseen}
+			a.modelRefresh = refreshState{id: id, next: time.Now().Add(next).Unix(), summary: summary, added: added, baseline: baseline, unseen: unseen, reopen: reopen}
 		}
 	}()
 	// Startup can reuse the list just fetched by injection. Later wall-clock
@@ -207,7 +212,7 @@ func (a *App) runModelRefresh(id string, manual bool, generation uint64, prior [
 		}
 		results["codex"] = note
 	}
-	summary, added, unseen = refreshSummary(s, before, after, results, previous.unseen, manual)
+	summary, added, unseen = refreshSummary(s, before, after, results, previous.unseen, manual, reopen)
 	baseline = after
 }
 
@@ -244,7 +249,7 @@ func (m *modelRegistry) refreshResult(round uint64) (picker, string) {
 	return pickerFor("codex", m.visibleLocked()), strings.Join(issues, ", ")
 }
 
-func refreshSummary(s session, before, after map[string]picker, results map[string]string, prior map[string]map[string]bool, manual bool) (string, map[string]int, map[string]map[string]bool) {
+func refreshSummary(s session, before, after map[string]picker, results map[string]string, prior map[string]map[string]bool, manual bool, reopen map[string]bool) (string, map[string]int, map[string]map[string]bool) {
 	added := map[string]int{}
 	unseen := map[string]map[string]bool{}
 	lines := []string{}
@@ -275,7 +280,17 @@ func refreshSummary(s session, before, after map[string]picker, results map[stri
 				text += fmt.Sprintf(" (+%d new)", len(names))
 			}
 			if known && (v.digest != old.digest || len(names) > 0) && p.ID != "workbuddy" && note != "On next launch" && note != "Gateway only" {
-				text += " · Reopen if running"
+				reopen[p.ID] = true
+			}
+			if reopen[p.ID] {
+				if p.ID == "antigravity" {
+					text += " · Reopen the managed window only"
+				} else {
+					text += " · Reopen if running"
+				}
+				if manual {
+					delete(reopen, p.ID)
+				}
 			}
 			if note != "" {
 				text += " · " + note

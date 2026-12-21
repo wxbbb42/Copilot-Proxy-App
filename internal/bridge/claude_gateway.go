@@ -136,7 +136,7 @@ func (a *App) claudeForward(ctx context.Context, route clauderoutes.Route, body,
 		if !valid() {
 			return nil, gatewayFailure(401, "Claude bridge session changed")
 		}
-		response, err := a.request(ctx, "POST", "https://api.githubcopilot.com"+route.Path, bytes, claudeRequestHeaders(bearer, route, body, client, payload["stream"] == true))
+		response, err := a.request(activityContext(ctx, str(route.Model["id"])), "POST", "https://api.githubcopilot.com"+route.Path, bytes, claudeRequestHeaders(bearer, route, body, client, payload["stream"] == true))
 		if err != nil {
 			return nil, err
 		}

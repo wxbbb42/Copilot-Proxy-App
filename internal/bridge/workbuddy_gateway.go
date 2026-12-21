@@ -310,7 +310,7 @@ func (a *App) workbuddyGateway(w http.ResponseWriter, r *http.Request) {
 			fail(401, errors.New("session changed"))
 			return
 		}
-		response, e := a.request(ctx, "POST", "https://api.githubcopilot.com"+route.Endpoint, upstreamBody, grokRequestHeaders(bearer, upstreamPayload, upstreamPath))
+		response, e := a.request(activityContext(ctx, route.ID), "POST", "https://api.githubcopilot.com"+route.Endpoint, upstreamBody, grokRequestHeaders(bearer, upstreamPayload, upstreamPath))
 		if e != nil {
 			fail(502, e)
 			return

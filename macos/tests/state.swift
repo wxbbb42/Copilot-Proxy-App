@@ -33,6 +33,7 @@ subject.render()
 let beforeRefresh = subject.status
 let refreshButton=subject.controls["modelRefresh"] as! NSButton
 check(!refreshButton.isHidden && refreshButton.frame.maxX < subject.controls["theme"]!.frame.minX, "Refresh sits beside the theme button")
+subject.creditNoticeSeen=true
 subject.refreshModels()
 check(subject.checkingModels && !refreshButton.isEnabled && !subject.busy, "Refreshing models leaves all other actions available")
 subject.pending?(beforeRefresh.merging(["modelRefresh":["id":"r1","running":true]]) { _,new in new },nil)
@@ -93,14 +94,14 @@ if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
     toggle.confirmState(true,animated:true)
     toggle.toggleStart=CACurrentMediaTime()-0.15
     toggle.transitionFrame()
-    check((toggle.toggleAmount ?? 0)>0 && (toggle.toggleAmount ?? 1)<1,"Switch knob and color interpolate during the original 0.3 seconds")
+    check((toggle.toggleAmount ?? 0)>0 && (toggle.toggleAmount ?? 1)<1,"Switch knob and color interpolate during the original 0.22 seconds")
     check(subject.dither.timer==nil,"A switch transition does not wake the paused status ticker")
     toggle.toggleStart=CACurrentMediaTime()-0.4
     toggle.transitionFrame()
     check(toggle.toggleAmount==1 && toggle.transitionTimer==nil,"Completed switch transition stops its private timer")
     let icon=subject.controls["claudeLaunch"] as! NativeButton
     icon.isEnabled=true;icon.setHover(true)
-    check(abs((icon.layer?.animation(forKey:"hover")?.duration ?? 0)-0.2)<0.0001,"Launcher hover uses the original 0.2 seconds")
+    check(abs((icon.layer?.animation(forKey:"hover")?.duration ?? 0)-0.15)<0.0001,"Launcher hover uses the original 0.15 seconds")
     icon.setHover(false);icon.stopTransitions()
     let connect=subject.controls["connect"] as! NativeButton
     connect.pressFeedback(true)
@@ -108,7 +109,7 @@ if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
     connect.pressFeedback(false)
     subject.currentView="idle";subject.render()
     subject.currentView="connected";subject.render()
-    check(abs((subject.controls["connectedDecoration"]?.layer?.animation(forKey:"page-fade-in")?.duration ?? 0)-0.4)<0.0001,"Connected page decoration and controls share the 0.4 second fade-in")
+    check(abs((subject.controls["connectedDecoration"]?.layer?.animation(forKey:"page-fade-in")?.duration ?? 0)-0.18)<0.0001,"Connected page decoration and controls share the 0.18 second fade-in")
     subject.window.orderOut(nil);subject.syncAnimation()
     check(toggle.transitionTimer==nil && icon.transitionTimer==nil && subject.dither.timer==nil,"Hiding the window stops all animation timers")
 }

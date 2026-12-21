@@ -36,9 +36,9 @@ def light(dark):
     fade *= np.clip((t-.98)*-4,0,1)
     rgb = np.zeros((*x.shape,3))
     # Amber filaments, with an ivory core and copper falloff.
-    colors = np.array([[.88,.28,.07],[1,.55,.18],[1,.82,.47],[1,.93,.77],
-                       [1,.67,.26],[1,.43,.13],[.94,.30,.08]]) if dark else np.array(
-                      [[.18,.57,.82],[.10,.47,.83],[.03,.30,.64],[.13,.54,.81],
+    colors = np.array([[.42,.55,.8],[.82,.87,1],[1,.82,.47],[1,.93,.77],
+                       [1,.8,.4],[1,.57,.15],[1,.41,.08]]) if dark else np.array(
+                      [[.51,.34,.16],[.48,.35,.19],[.15,.22,.44],[.13,.54,.81],
                        [.05,.34,.67],[.15,.48,.82],[.22,.60,.88]])
     def add(mask,color):
         for i,c in enumerate(color):
@@ -56,18 +56,18 @@ def light(dark):
     star = np.exp(-r/18)
     flare = (np.exp(-np.abs(dx)/23-np.abs(dy)*2.1)+np.exp(-np.abs(dy)/15-np.abs(dx)*2.4))
     add(star*1.7 + flare*3.5 + 4*np.exp(-r*r/34), [1,.65,.39] if dark else [.13,.54,.96])
-    add(np.exp(-((dx/80)**2+(dy/35)**2))*.25,[1,.39,.10] if dark else [.05,.22,.57])
+    add(np.exp(-((dx/80)**2+(dy/35)**2))*.25,[.68,.4,.16] if dark else [.05,.22,.57])
     for i in range(420):
         j,k=rng.randrange(h*2),rng.randrange(800)
         rgb[j,k]+=rng.random()**3*.75
     rgb *= 1+np.random.default_rng(42).normal(0,.055,(*x.shape,1))
     rgb *= (np.clip(y/10,0,1)*np.clip((h-y)/15,0,1))[:,:,None]
-    base=np.array([16,14,13] if dark else [250,246,239])
+    base=np.array([16,17,20] if dark else [249,250,251])
     result = base + ((255-base) if dark else -base)*(1-np.exp(-rgb*(1 if dark else .56)))
     if not dark:
-        # Keep a luminous core on ivory instead of inverting it with the rays.
+        # Keep a luminous core on mist white instead of inverting it with the rays.
         core = np.clip(np.exp(-r*r/110) + .75*flare, 0, 1)[..., None]
-        result = result*(1-core) + np.array([255,253,233])*core
+        result = result*(1-core) + np.array([255,255,249])*core
     return Image.fromarray(np.uint8(np.clip(np.rint(result),0,255)))
 
 

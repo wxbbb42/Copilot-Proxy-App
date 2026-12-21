@@ -156,6 +156,26 @@ check(subject.statusBridgeItems["claudeEnabled"]?.image?.isTemplate == true &&
       (subject.statusBridgeItems["claudeEnabled"]?.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor)?.isEqual(NSColor.labelColor) == true &&
       (subject.statusBridgeItems["codexEnabled"]?.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor)?.isEqual(NSColor.secondaryLabelColor) == true,
       "Active providers use normal menu color while paused providers stay clickable and gray")
+for action in [#selector(AppDelegate.settingsView), #selector(AppDelegate.insightsView), #selector(AppDelegate.refreshModels), #selector(AppDelegate.checkForUpdates)] {
+    check(subject.statusItem?.menu?.items.contains(where: { $0.action == action }) == true, "Status menu has \(action)")
+}
+subject.status["activity"] = ["count":1,"labels":["claude":"Streaming · 4s"],"Today":["Requests":3],"Week":["Requests":10]]
+subject.render()
+check(subject.providerStatusText("claude")=="Streaming · 4s","Live request phase reaches the row")
+subject.insightsView()
+check(subject.currentView=="insights" && subject.report["Requests"] as? Int == 3,"Usage opens on today")
+subject.switchPeriod()
+check(subject.report["Requests"] as? Int == 10,"Usage switches to seven days")
+check((subject.controls["week"] as? NSButton)?.accessibilityLabel()=="Last 7 days, selected","Weekly control announces its selected period")
+subject.settingsView()
+subject.done()
+check(subject.currentView=="insights","Settings returns to insights")
+subject.done()
+subject.settingsView()
+check(subject.currentView=="settings","Settings opens from the menu action")
+subject.done()
+subject.status.removeValue(forKey:"activity")
+subject.render()
 let menuRequestCount = subject.requests.count
 if let codex = subject.statusBridgeItems["codexEnabled"], let action = codex.action {
     _ = NSApp.sendAction(action, to: codex.target, from: codex)
@@ -259,9 +279,9 @@ for name in ["claude","codex","grok","antigravity","workbuddy"] {
     check(!title.contains("Bridge") && (subject.controls[name] as? NSButton)?.accessibilityLabel()==title,
           "The \(name) row exposes only its platform name")
 }
-check(subject.controls["account"]?.frame == NSRect(x:78,y:81.5,width:140,height:16) &&
-      subject.controls["disconnect"]?.frame == NSRect(x:252.375,y:75,width:96.625,height:29),
-      "The account card remains 336 by 93 directly below the title")
+check(subject.controls["account"]?.frame == NSRect(x:56,y:70,width:194,height:18) &&
+      subject.controls["disconnect"]?.frame == NSRect(x:282,y:64,width:86,height:30),
+      "Account and disconnect stay clear of the credit readout")
 check(subject.controls["startup"]?.frame == NSRect(x:32,y:100,width:336,height:88) &&
       subject.controls["tray"]?.frame == NSRect(x:32,y:200,width:336,height:88),
       "Settings uses consistently padded cards")
@@ -395,7 +415,7 @@ check(abs(cssPulse(1.25)-0.5645808)<0.00001,"Pulse uses the CSS ease-in-out curv
 subject.status["usage"]=["creditsUsed":1200.5,"entitlement":1000000]
 subject.render()
 check(subject.controls["claude"]?.frame.minY==165 && subject.controls["grok"]?.frame.minY==269 && subject.controls["workbuddy"]?.frame.minY==373,
-      "Usage stays inside the fixed 93-point account card without moving platform rows")
+      "The credit scale stays above the client list without moving platform rows")
 check(subject.dither.frame == .zero,
       "The animation ticker paints no dither, feather or bottom rule")
 subject.currentView="token";subject.tokenInvalid=true;subject.notice="That token isn't valid. Check you copied the whole thing."
@@ -403,8 +423,8 @@ subject.render()
 check(subject.tokenErrorHeight==56 && subject.tokenShift==33,"The original token error panel recenters the whole form")
 check(subject.controls["connect"]?.frame.minY==201 && subject.controls["login"]?.frame.minY==306,
       "Token error keeps the shortened form fully inside the 456-point window")
-check(disconnectBorderAlpha(0)==0.24 && disconnectBorderAlpha(1)==0.60 && disconnectFillAlpha(1)==0.055,
-      "Disconnect keeps a restrained default and hover border while retaining danger colour")
+check(disconnectBorderAlpha(0)==0 && disconnectBorderAlpha(1)==0.24 && disconnectFillAlpha(1)==0.09,
+      "Disconnect only adds a danger border on hover")
 subject.currentView="connected";subject.render()
 for key in ["claude","claudeLaunch","disconnect"] {
     guard let button=subject.controls[key] as? NativeButton else {check(false,"\(key) supports focus checks");continue}
@@ -442,6 +462,20 @@ if let directory = ProcessInfo.processInfo.environment["BIFROST_UI_SNAPSHOT_DIR"
         }
     }
 }
+subject.status = ["connected":false]
+subject.currentView = "device"
+subject.deviceCode = "expired"
+subject.nextPoll = .distantPast
+subject.expires = .distantPast
+subject.pollDevice()
+check(subject.currentView=="idle" && !subject.dither.spinner && subject.controls["copy"]?.isHidden==true && subject.controls["connect"]?.isHidden==false, "Expired device code returns to visible retry")
+subject.status = ["connected":true,"codexEnabled":true,"activity":["unsaved":true,"count":0,"labels":["codex":"Idle"]]]
+subject.currentView="connected"
+subject.render()
+check(!subject.dither.active && subject.dither.timer==nil, "Idle connected window has no ambient ticker")
+check(!subject.storageWarning.isEmpty,"Wire-format unsaved flag is visible")
+subject.lastRefreshFailure="offline";subject.render()
+check(subject.controls["notice"]!.frame.width>0 && subject.providerStatusText("codex")=="Status unavailable","Stale connection cannot masquerade as idle")
 subject.dither.timer?.invalidate()
 subject.applicationWillTerminate(Notification(name:NSApplication.willTerminateNotification))
 service.waitUntilExit()

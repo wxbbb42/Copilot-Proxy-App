@@ -149,6 +149,7 @@ func (a *App) startWatcher() {
 				case <-timer.C:
 					poll()
 					a.scheduleModelRefresh(false)
+					a.flushInsights()
 					a.refreshUsage()
 				}
 			}

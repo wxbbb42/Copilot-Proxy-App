@@ -146,9 +146,9 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 		screenshot := captureClient(t, h, width, height)
 		if proc("IsWindowEnabled", h) == 0 && (id == idConnect || id == idLogin || id == idDisconnect) {
 			bg := visualRGB(w.surface.NRGBAAt((c.x+c.w/2)*w.dpi/96, (c.y+c.h/2)*w.dpi/96))
-			fg := w.palette.text
+			fg := w.palette.background
 			if id == idDisconnect {
-				fg = w.palette.danger
+				fg = w.palette.muted
 			}
 			rgb = visualMix(bg, fg, .45)
 		}
@@ -195,13 +195,13 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 				}
 			}
 			if view == "idle" || view == "token" {
-				assertStatus(idConnect, "Connect with GitHub", w.palette.text)
+				assertStatus(idConnect, "Connect with GitHub", w.palette.background)
 			}
 			if view == "token" {
-				assertStatus(idLogin, "Connect", w.palette.muted)
+				assertStatus(idLogin, "Connect", w.palette.background)
 			}
 			if view == "connected" {
-				assertStatus(idDisconnect, "Disconnect", w.palette.danger)
+				assertStatus(idDisconnect, "Disconnect", w.palette.muted)
 			}
 			if view == "idle" || view == "connected" {
 				w.busy = true
@@ -209,7 +209,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 				if view == "idle" {
 					assertStatus(idConnect, "Connect with GitHub", w.palette.muted)
 				} else {
-					assertStatus(idDisconnect, "Disconnect", w.palette.danger)
+					assertStatus(idDisconnect, "Disconnect", w.palette.muted)
 				}
 				w.busy = false
 				w.render()
@@ -239,7 +239,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 	}
 	for id, want := range map[int]rect{
 		idTheme:  {336, 19, 368, 51},
-		idClaude: {312, 179, 356, 203}, idCodex: {312, 231, 356, 255}, idGrok: {312, 283, 356, 307}, idAntigravity: {312, 335, 356, 359}, idWorkBuddy: {312, 387, 356, 411},
+		idClaude: {324, 179, 368, 203}, idCodex: {324, 231, 368, 255}, idGrok: {324, 283, 368, 307}, idAntigravity: {324, 335, 368, 359}, idWorkBuddy: {324, 387, 368, 411},
 		idStartup: {32, 100, 368, 188}, idTray: {32, 200, 368, 288},
 		idDone: {32, 326, 368, 364}, idQuit: {144, 372, 256, 396},
 	} {
@@ -247,7 +247,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 		proc("GetWindowRect", w.control(id), uintptr(unsafe.Pointer(&got)))
 		proc("MapWindowPoints", 0, w.Handle, uintptr(unsafe.Pointer(&got)), 2)
 		if got != want {
-			t.Fatal("control does not match old UI geometry", id, got, want)
+			t.Fatal("control does not match native layout", id, got, want)
 		}
 	}
 	controlBounds := func(id int) rect {
@@ -326,7 +326,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 			w.fonts()
 			w.fixedSize(0, 0)
 			w.render()
-			assertStatus(idConnect, "Connect with GitHub", w.palette.text)
+			assertStatus(idConnect, "Connect with GitHub", w.palette.background)
 			var client rect
 			proc("GetClientRect", w.Handle, uintptr(unsafe.Pointer(&client)))
 			if int(client.Right) != 400*dpi/96 || int(client.Bottom) != dashboardHeight*dpi/96 {
@@ -382,7 +382,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 			}
 			w.view = "connected"
 			w.render()
-			assertStatus(idDisconnect, "Disconnect", w.palette.danger)
+			assertStatus(idDisconnect, "Disconnect", w.palette.muted)
 			w.view = "settings"
 			w.render()
 			dc = proc("GetDC", w.Handle)

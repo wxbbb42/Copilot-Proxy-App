@@ -6,18 +6,18 @@ In Norse mythology, Bifröst is the rainbow bridge between Midgard and Asgard.
 This desktop app bridges your local AI clients and the models available through
 your GitHub Copilot account. It runs natively on Apple Silicon macOS and Windows x64.
 
-## Stable downloads · Bifröst 3.4.0
+## Stable downloads · Bifröst 3.5.0
 
 Bifröst continues [Kobashi](https://github.com/xjin6/kobashi) in this fork.
-See the [release notes](docs/releases/3.4.0.md), [upgrade compatibility](docs/BRANDING.md), [architecture guide](docs/ARCHITECTURE.md)
+See the [release notes](docs/releases/3.5.0.md), [upgrade compatibility](docs/BRANDING.md), [architecture guide](docs/ARCHITECTURE.md)
 and [build instructions](#build-and-test).
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Apple Silicon, macOS 12+ | [Bifrost-macOS.zip](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.4.0/Bifrost-macOS.zip) | Extract outside the checkout and move `Bifröst.app` to Applications. |
-| Windows 10/11 x64 | [Bifrost.exe](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.4.0/Bifrost.exe) | Run the standalone executable. |
+| Apple Silicon, macOS 12+ | [Bifrost-macOS.zip](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.5.0/Bifrost-macOS.zip) | Extract outside the checkout and move `Bifröst.app` to Applications. |
+| Windows 10/11 x64 | [Bifrost.exe](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.5.0/Bifrost.exe) | Run the standalone executable. |
 
-[SHA-256 checksums](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.4.0/SHA256SUMS.txt)
+[SHA-256 checksums](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.5.0/SHA256SUMS.txt)
 
 **Upgrading from Kobashi** — Quit the previous app normally before opening Bifröst.
 Both names share settings, client profiles, startup registration and local ports.
@@ -35,6 +35,21 @@ Existing WorkBuddy models may retain their Kobashi IDs for conversation continui
 
 After connecting, open a new terminal window before starting the `codex` or
 `claude` CLI so it inherits the bridge environment.
+
+## Live activity and insights · 3.5.0
+
+- **Live activity.** Each enabled client shows Idle or its request phase and elapsed time. Overlapping requests show a count, with recent failures and stalls kept visible. Open Usage Insights → Details to inspect individual live requests. A model ID appears when the bridge knows the catalog entry. Thinking requires an explicit reasoning event. Stalled means no observed progress for 45 seconds. SSE heartbeats do not count as progress. This indicator never cancels or repeats the request.
+- **Usage Insights.** Click the bar chart beside Refresh Models. Select Today or 7 days to compare local calendar periods. Details shows the top three known models, failures, cancellations and Codex upload savings. First byte measures mean time from the incoming request to the first successful upstream response body bytes. Success divides completed requests by all requests, including failed, incomplete and canceled ones. Token coverage shows how many requests supplied usage. Short requests can finish between dashboard polls.
+- **Quick access.** The macOS status menu and Windows tray show activity, current credit usage when available, provider switches, Usage Insights, Refresh Models, Settings and Check for Updates. The window also has a More (…) menu. Use ⌘I, ⌘R and ⌘, on macOS or Ctrl+I, Ctrl+R and Ctrl+, on Windows. Esc returns from Insights or Settings. Settings exposes Start at login and Close to system tray.
+- **Check for Updates.** A manual check reads the public GitHub latest-release redirect without sending your GitHub or Copilot credentials. A newer stable version offers a link to the official release. Downloads, installation and restart remain manual.
+
+**Leaving a session.** When you quit from the app with requests in flight, you can wait, quit immediately or cancel. Waiting temporarily rejects new inference calls with HTTP 503. Choose Cancel quit to resume. Pausing or disconnecting warns about affected requests. If a disconnect only partially succeeds, restored clients stay paused while you retry the remainder. Forced OS shutdown and externally terminating the process cannot offer this protection.
+
+An expired sign-in code returns you to Connect. You can also cancel while waiting. Token entry is marked invalid only for a rejected token. Refresh Models warns about potential probe costs on the first manual Codex refresh of the session. A Reopen label can persist after an automatic model change until the next manual report.
+
+Usage counts local client requests reaching inference, grouping internal retries under one request. Model discovery, capability probes and local control operations are excluded. Token figures reflect readable upstream usage fields only. Missing or oversized metadata, interrupted streams and multi-call tools can leave totals incomplete. Use Copilot's credit counter for billing.
+
+The desktop bridge keeps daily totals per client and known model ID in a local `~/.kobashi/usage-<account-hash>.json` file. The active account retains today and the previous six days, with pruning on load and flush. An inactive account's file remains until that account is used again. The activity recorder stores no prompts, responses, images, credentials or per-request history. Missing account identity or unreadable storage falls back to session-only data.
 
 ## Refresh models
 

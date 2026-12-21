@@ -42,7 +42,7 @@ func themePalette(dark, high bool) palette {
 	panel := visualMix(background, c.Panel.RGB, c.Panel.A)
 	ink := uint32(0xffffff)
 	if dark {
-		ink = 0x291907
+		ink = 0x15171b
 	}
 	return palette{background, c.Foreground, c.Muted, panel, visualMix(panel, c.PanelBorder.RGB, c.PanelBorder.A), visualMix(background, c.Button.RGB, c.Button.A), visualMix(background, c.ButtonHover.RGB, c.ButtonHover.A), visualMix(background, c.Code.RGB, c.Code.A), c.Accent, c.Secondary, c.Danger, c.Toggle, c.On, ink, visualMix(panel, c.Tile.RGB, c.Tile.A), visualMix(panel, c.Badge.RGB, c.Badge.A), c.Dot, c.DotGray}
 }
@@ -123,7 +123,7 @@ func (w *Window) layout() {
 	gdi.NewProc("SelectObject").Call(dc, oldFont)
 	hintHeight := max(16, int(math.Ceil(float64(hintExtent.Y)*96/float64(w.dpi))))
 	hintX := (400 - hintWidth - linkWidth - space) / 2
-	disconnectWidth := measure("Disconnect", w.smallBold) + 30
+	disconnectWidth := max(86, measure("Disconnect", w.small)+16)
 	w.tokenErrorShift, w.tokenErrorHeight = 0, 0
 	w.tokenErrorLines = nil
 	if w.view == "token" && w.tokenInvalid && w.notice != "" {
@@ -164,10 +164,15 @@ func (w *Window) layout() {
 			c.x, c.y, c.w, c.h = hintX, 328, hintWidth, hintHeight
 		case idTokenView:
 			c.x, c.y, c.w, c.h = hintX+hintWidth+space, 328, linkWidth, hintHeight
+		case idMore:
+			c.x = 298
+			if w.view == "connected" {
+				c.x = 222
+			}
 		case 7:
-			c.x, c.y, c.w, c.h = 51, 76, min(190, measure("@"+text(w.status["username"]), w.badgeFont)+40), 27
+			c.x, c.y, c.w, c.h = 32, 65, 216, 26
 		case 8:
-			c.y = 117
+			c.x, c.y, c.w, c.h = 32, 99, 336, 36
 		case 5:
 			c.y = 174
 		case 6:
@@ -180,13 +185,13 @@ func (w *Window) layout() {
 			c.x = (400 - c.w) / 2
 			c.y = 277
 		case idDisconnect:
-			c.x, c.y, c.w, c.h = 349-disconnectWidth, 75, disconnectWidth, 29
+			c.x, c.y, c.w, c.h = 368-disconnectWidth, 64, disconnectWidth, 30
 		case idClaude, idCodex, idGrok, idAntigravity, idWorkBuddy:
 			index := map[int]int{idClaude: 0, idCodex: 1, idGrok: 2, idAntigravity: 3, idWorkBuddy: 4}[c.id]
-			c.x, c.y, c.w, c.h = 312, int(dashboardPanelTop(index, usage))+14, 44, 24
+			c.x, c.y, c.w, c.h = 324, int(dashboardPanelTop(index, usage))+14, 44, 24
 		case idOpenClaude, idOpenCodex, idOpenGrok, idOpenAntigravity, idOpenWorkBuddy:
 			index := map[int]int{idOpenClaude: 0, idOpenCodex: 1, idOpenGrok: 2, idOpenAntigravity: 3, idOpenWorkBuddy: 4}[c.id]
-			c.x, c.y, c.w, c.h = 45, int(dashboardPanelTop(index, usage))+10, 32, 32
+			c.x, c.y, c.w, c.h = 32, int(dashboardPanelTop(index, usage))+10, 32, 32
 		case 12:
 			c.x, c.y, c.w, c.h = 32, 384, 336, 48
 			switch w.view {
@@ -282,35 +287,20 @@ func (w *Window) setKeyboardFocus(value bool) {
 }
 
 func (w *Window) syncAnimation() {
-	on := w.view == "connected" && (w.status["codexEnabled"] == true || w.status["claudeEnabled"] == true || w.status["grokEnabled"] == true || w.status["antigravityEnabled"] == true || w.status["workbuddyEnabled"] == true) && !w.highContrast
-	if w.view == "device" || (portalView(w.view) && !w.highContrast) {
-		on = true
-	}
-	for _, c := range w.controls {
-		if !c.hoverAt.IsZero() && time.Since(c.hoverAt) < 200*time.Millisecond {
-			on = true
-		}
-		if !c.pressAt.IsZero() && time.Since(c.pressAt) < 200*time.Millisecond {
-			on = true
-		}
-	}
-	for _, tr := range w.toggleTransitions {
-		if !tr.at.IsZero() && time.Since(tr.at) < 300*time.Millisecond {
-			on = true
-		}
-	}
-	if !w.pageAt.IsZero() && time.Since(w.pageAt) < 400*time.Millisecond {
-		on = true
-	}
-	if !w.usageAt.IsZero() && time.Since(w.usageAt) < 600*time.Millisecond {
-		on = true
-	}
+	on := (w.view == "connected" && !w.statusStale && metric(w.activity()["count"]) > 0 || w.view == "device" || portalView(w.view)) && !w.highContrast
+	moving := w.visualMoving()
+	on = on || moving
 	var enabled uint32 = 1
 	proc("SystemParametersInfoW", 0x1042, 0, uintptr(unsafe.Pointer(&enabled)), 0) // SPI_GETCLIENTAREAANIMATION
 	w.reducedMotion = enabled == 0
 	animate := !w.noTransitions && on && enabled != 0 && w.view != "quitting" && proc("IsWindowVisible", w.Handle) != 0 && proc("IsIconic", w.Handle) == 0
-	if animate && !w.animation {
-		proc("SetTimer", w.Handle, 2, 50, 0)
+	ms := 50
+	if moving {
+		ms = 16
+	}
+	if animate && (!w.animation || ms != w.tickMS) {
+		w.tickMS = ms
+		proc("SetTimer", w.Handle, 2, uintptr(ms), 0)
 	} else if !animate && w.animation {
 		proc("KillTimer", w.Handle, 2)
 	}
@@ -499,6 +489,9 @@ func (w *Window) bridgeRowState(index int) (label, kind string) {
 		return "Paused", "paused"
 	}
 	row := dashboardBridges[index]
+	if w.statusStale {
+		return "Status unavailable", "error"
+	}
 	if w.busy && w.pendingLaunchID == row.openID {
 		return "Opening…", "opening"
 	}
@@ -509,6 +502,15 @@ func (w *Window) bridgeRowState(index int) (label, kind string) {
 		return "Open failed", "error"
 	}
 	if w.status[row.Enabled()] == true {
+		if label := text(object(w.activity()["labels"])[row.ID]); label != "" {
+			if strings.Contains(label, "Failed") || strings.Contains(label, "Rate limited") || strings.Contains(label, "Incomplete") || strings.Contains(strings.ToLower(label), "stalled") {
+				return label, "error"
+			}
+			if label != "Idle" {
+				return label, "live"
+			}
+			return label, "active"
+		}
 		return "Active", "active"
 	}
 	return "Paused", "paused"
@@ -534,6 +536,12 @@ func (w *Window) syncBridgeAccessibility() {
 	}
 }
 
+func (p painter) measureText(value string, font uintptr) int {
+	var extent point
+	gdi.NewProc("SelectObject").Call(p.dc, font)
+	gdi.NewProc("GetTextExtentPoint32W").Call(p.dc, uintptr(unsafe.Pointer(wide(value))), uintptr(len(syscall.StringToUTF16(value))-1), uintptr(unsafe.Pointer(&extent)))
+	return int(math.Ceil(float64(extent.X)*96/float64(p.w.dpi))) + 1
+}
 func (w *Window) paintWindow(dc uintptr) {
 	var ps paintStruct
 	if dc == 0 {
@@ -542,24 +550,59 @@ func (w *Window) paintWindow(dc uintptr) {
 	}
 	draw := func(p painter) {
 		p.backgroundSurface(0, 0, 400, dashboardHeight)
+		if w.statusStale && !w.waitingToQuit && (w.view == "insights" || w.view == "connected") {
+			p.text("Status unavailable · retrying automatically", 32, 431, 336, 22, w.small, w.palette.danger, 0x824)
+		}
+		if w.view == "insights" {
+			w.drawInsights(p)
+		}
 		if w.view == "connected" {
 			p.fade, p.opacity = true, w.pageOpacity()
 			_, _, usage := w.usage()
+			if !usage {
+				p.text("Credit usage unavailable", 32, 111+w.pageOffset(), 336, 20, w.badgeFont, w.palette.muted, 0x824)
+			}
 			for i, row := range dashboardBridges {
 				y := int(dashboardPanelTop(i, usage)) + w.pageOffset()
-				p.text(row.Name, 89, y+8, 180, 15, w.small, w.palette.muted, 0x820)
-				added, _ := w.modelRefresh()["added"].(map[string]any)
-				if count, _ := added[row.ID].(float64); count > 0 && w.status[row.Enabled()] == true {
-					p.text(fmt.Sprintf("+%d new", int(count)), 232, y+18, 65, 16, w.smallBold, w.palette.accent, 0x826)
+				on := w.status[row.Enabled()] == true
+				model := text(object(w.activity()["models"])[row.ID])
+				ink := w.palette.muted
+				if on {
+					ink = w.palette.text
 				}
 				value, kind := w.bridgeRowState(i)
-				colour := w.palette.text
-				if kind == "opening" {
-					colour = w.palette.accent
-				} else if kind == "error" {
-					colour = w.palette.danger
+				live := kind == "live" || kind == "opening"
+				color := w.palette.muted
+				if kind == "error" {
+					color = w.palette.danger
+				} else if live {
+					color = w.palette.accent
+				} else if on {
+					if object(w.modelRefresh()["reopen"])[row.ID] == true {
+						value = "Reopen"
+						color = w.palette.accent
+					} else if n := metric(object(w.modelRefresh()["added"])[row.ID]); n > 0 {
+						value = fmt.Sprintf("+%d new", n)
+						color = w.palette.accent
+					}
 				}
-				p.text(value, 109, y+27, 160, 16, w.valueFont, colour, 0x820)
+				extent := min(146, p.measureText(value, w.small))
+				if on && model != "" {
+					p.text(row.Name, 76, y+7, 123, 20, w.bold, ink, 0x8824)
+					p.text(model, 76, y+28, min(176, max(64, 205-extent)), 16, w.tiny, w.palette.muted, 0x8824)
+				} else {
+					p.text(row.Name, 76, y+17, 123, 20, w.bold, ink, 0x8824)
+				}
+				p.text(value, 310-extent, y+18, extent+1, 17, w.small, color, 0x8826)
+				if live {
+					for bar := 0; bar < 4; bar++ {
+						height := []int{4, 9, 12, 6}[bar]
+						if !w.reducedMotion && !w.highContrast && !w.noTransitions {
+							height = int(math.Round(3 + 8*math.Abs(math.Sin(5*w.phase+float64(bar)*.85))))
+						}
+						p.round(292-extent+bar*4, y+26-height/2, 2, height, 1, color, color)
+					}
+				}
 			}
 		}
 	}
@@ -601,6 +644,9 @@ func (w *Window) paintControl(c control, dc uintptr) {
 		proc("GetWindowTextW", c.handle, uintptr(unsafe.Pointer(&buffer[0])), uintptr(len(buffer)))
 		title := syscall.UTF16ToString(buffer)
 		fg := colors.text
+		if c.id == idLogin || c.id == idConnect || c.id == idDone {
+			fg = colors.background
+		}
 		disabled := proc("IsWindowEnabled", c.handle) == 0
 		if disabled && (c.id == idConnect || c.id == idLogin) {
 			fg = visualMix(visualRGB(w.surface.NRGBAAt((c.x+c.w/2)*w.dpi/96, (c.y+c.h/2)*w.dpi/96)), fg, .45)
@@ -648,18 +694,22 @@ func (w *Window) paintControl(c control, dc uintptr) {
 			p.gradientText(title, x, 0, c.w-x, c.h, w.codeFont)
 		case 7:
 			bg := visualRGB(w.surface.NRGBAAt((c.x+10)*w.dpi/96, (c.y+10)*w.dpi/96))
-			p.artwork("github", 5, 5, 16, bg, w.visualTheme().BadgeText, true)
-			p.text(title, 27, 0, c.w-40, c.h, w.badgeFont, w.visualTheme().BadgeText, 0x8824)
+			p.artwork("github", 0, 5, 16, bg, colors.text, true)
+			p.text(title, 24, 0, c.w-24, c.h, w.badgeFont, colors.text, 0x8824)
 		case 8:
 			used, total, _ := w.usage()
-			p.text("AI credits this cycle", 0, 0, 160, c.h, w.tiny, colors.muted, 0x824)
-			suffix := " / " + credits(total)
-			var extent point
-			gdi.NewProc("SelectObject").Call(p.dc, w.tiny)
-			gdi.NewProc("GetTextExtentPoint32W").Call(p.dc, uintptr(unsafe.Pointer(wide(suffix))), uintptr(len(syscall.StringToUTF16(suffix))-1), uintptr(unsafe.Pointer(&extent)))
-			tail := int(math.Ceil(float64(extent.X) * 96 / float64(w.dpi)))
-			p.text(credits(used), 0, 0, c.w-tail, c.h, w.tinyBold, colors.text, 0x826)
-			p.text(suffix, c.w-tail, 0, tail, c.h, w.tiny, colors.muted, 0x826)
+			amount, suffix := credits(used), " / "+credits(total)
+			font := w.figure
+			if p.measureText(amount, font)+p.measureText(suffix, w.badgeFont) > 236 {
+				font = w.heading
+			}
+			if p.measureText(amount, font)+p.measureText(suffix, w.badgeFont) > 236 {
+				font = w.badgeFont
+			}
+			width := min(166, p.measureText(amount, font))
+			p.text(amount, 0, 0, width, 34, font, colors.text, 0x8824)
+			p.text(suffix, width, 11, 236-width, 20, w.badgeFont, colors.muted, 0x8824)
+			p.text("AI credits used", 238, 11, 98, 20, w.small, colors.muted, 0x826)
 		case 9:
 			p.text(title, 0, 0, c.w, c.h, w.heading, fg, 0x824)
 		case idClaude, idCodex, idGrok, idAntigravity, idWorkBuddy:
@@ -675,29 +725,40 @@ func (w *Window) paintControl(c control, dc uintptr) {
 				if w.highContrast {
 					tint = colors.text
 				}
-				p.artwork("claude", 6, 6, 20, bg, tint, true)
+				p.artwork("claude", 4, 4, 23, bg, tint, true)
 			} else if c.id == idOpenCodex {
-				p.artwork("codex", 4, 4, 24, bg, colors.text, w.highContrast)
+				p.artwork("codex", 2, 2, 27, bg, colors.text, w.highContrast)
 			} else if c.id == idOpenAntigravity {
-				p.artwork("antigravity", 6, 6, 20, bg, colors.text, w.highContrast)
+				p.artwork("antigravity", 4, 4, 23, bg, colors.text, w.highContrast)
 			} else if c.id == idOpenWorkBuddy {
 				p.artwork("workbuddy", 1, 1, 30, bg, colors.text, w.highContrast)
 			} else {
-				p.artwork("grok", 6, 6, 20, bg, colors.text, true)
+				p.artwork("grok", 4, 4, 23, bg, colors.text, true)
 			}
+		case idMore:
+			for _, x := range []int{8, 14, 20} {
+				p.round(x, 14, 3, 3, 1, colors.muted, colors.muted)
+			}
+		case idPeriod, idWeek:
+			if (c.id == idWeek) != w.weekly {
+				fg = colors.muted
+			}
+			p.text(strings.TrimSuffix(title, " (selected)"), 0, 0, c.w, c.h, w.smallBold, fg, 0x825)
+		case idDetails:
+			p.text("Details", 0, 0, c.w, c.h, w.bold, fg, 0x825)
 		case idDone:
-			p.text(title, 2, 0, c.w-4, c.h, w.bold, colors.knob, 0x25)
+			p.text(title, 2, 0, c.w-4, c.h, w.bold, fg, 0x25)
 		case idStartup, idTray:
-			p.text(title, 16, 12, 256, 24, w.bold, fg, 0x24)
+			p.text(title, 0, 12, 256, 24, w.bold, fg, 0x24)
 			fill, border := colors.button, colors.muted
 			checked := proc("SendMessageW", c.handle, 0xf0, 0, 0) == 1
 			if checked {
-				fill, border = colors.accent, colors.accent
+				fill, border = colors.on, colors.on
 			}
-			p.round(294, 16, 20, 20, 4, fill, border)
+			p.round(314, 16, 20, 20, 4, fill, border)
 			if checked {
-				p.line(298, 26, 302, 30, 2, colors.knob)
-				p.line(302, 30, 310, 21, 2, colors.knob)
+				p.line(318, 26, 322, 30, 2, colors.knob)
+				p.line(322, 30, 330, 21, 2, colors.knob)
 			}
 		case idTokenView, idBrowser, idProject, idQuit:
 			rgb, font, flags := colors.accent, w.small, uintptr(0x825)
@@ -715,6 +776,14 @@ func (w *Window) paintControl(c control, dc uintptr) {
 				rgb = colors.secondary
 			}
 			p.text(title, 0, 0, c.w, c.h, font, rgb, flags)
+		case idInsights:
+			ink := colors.muted
+			if metric(w.activity()["count"]) > 0 {
+				ink = colors.accent
+			}
+			for i, h := range []int{7, 15, 11} {
+				p.round(9+6*i, 23-h, 3, h, 1, ink, ink)
+			}
 		case idRefreshModels:
 			if w.checkingModels() {
 				p.text("•••", 0, 0, 32, 32, w.bold, colors.accent, 0x825)
@@ -730,11 +799,11 @@ func (w *Window) paintControl(c control, dc uintptr) {
 			bg := visualRGB(w.surface.NRGBAAt((c.x+16)*w.dpi/96, (c.y+16)*w.dpi/96))
 			p.artwork(name, 8, 8, 16, bg, visualMix(colors.muted, colors.text, w.hoverAmount(c.id)), true)
 		case idDisconnect:
-			rgb := colors.danger
+			rgb := visualMix(colors.muted, colors.danger, w.hoverAmount(idDisconnect))
 			if disabled {
 				rgb = visualMix(visualRGB(w.surface.NRGBAAt((c.x+c.w/2)*w.dpi/96, (c.y+c.h/2)*w.dpi/96)), rgb, .45)
 			}
-			p.text(title, 1, 0, c.w-2, c.h, w.smallBold, rgb, 0x25)
+			p.text(title, 1, 0, c.w-2, c.h, w.small, rgb, 0x25)
 		case idConnect:
 			bg := visualRGB(w.surface.NRGBAAt((c.x+23)*w.dpi/96, (c.y+20)*w.dpi/96))
 			p.artwork("github", 23, 12, 18, bg, fg, true)

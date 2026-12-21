@@ -175,7 +175,7 @@ func (a *App) fetchAntigravitySearch(ctx context.Context, route clauderoutes.Rou
 		if !valid() {
 			return nil, gatewayFailure(401, "Antigravity bridge session changed")
 		}
-		response, err := a.request(ctx, "POST", "https://api.githubcopilot.com"+route.Path, wire, grokRequestHeaders(bearer, payload, route.Path))
+		response, err := a.request(activityContext(ctx, str(route.Model["id"])), "POST", "https://api.githubcopilot.com"+route.Path, wire, grokRequestHeaders(bearer, payload, route.Path))
 		if err != nil {
 			return nil, err
 		}

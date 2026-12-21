@@ -40,6 +40,12 @@ func dashboardViewForStatus(current string, status map[string]any) string {
 	if status["ready"] == false {
 		return "starting"
 	}
+	if current == "insights" {
+		if status["connected"] == true {
+			return current
+		}
+		return "idle"
+	}
 	if current == "settings" {
 		return current
 	}

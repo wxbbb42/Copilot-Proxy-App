@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/activity"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
 )
 
@@ -211,7 +212,9 @@ func (a *App) imageGateway(w http.ResponseWriter, r *http.Request) {
 			fail(409, "image_session_changed", "The account or image bridge changed.")
 			return
 		}
-		response, err := client.Do(request)
+		activity.Model(ctx, str(out["model"]))
+		response, err := client.Do(request.WithContext(traceInference(ctx)))
+		activity.Observe(ctx, response)
 		var data []byte
 		if err == nil {
 			if response.ContentLength > imageResponseLimit {

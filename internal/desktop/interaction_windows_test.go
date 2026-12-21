@@ -118,11 +118,11 @@ func TestFocusRingRequiresKeyboardNavigationModality(t *testing.T) {
 
 func TestDisconnectKeepsDangerSemanticsWithoutBrightFullBorder(t *testing.T) {
 	fill, border := disconnectAlphas(0, false)
-	if fill != 0 || border != .20 {
+	if fill != 0 || border != 0 {
 		t.Fatal("default Disconnect is too strong", fill, border)
 	}
 	fill, border = disconnectAlphas(1, false)
-	if fill != .06 || border != .55 {
+	if fill != .09 || border != .24 {
 		t.Fatal("hover Disconnect is too strong", fill, border)
 	}
 	fill, border = disconnectAlphas(1, true)
@@ -145,5 +145,62 @@ func TestRefreshStatusIsScopedToManualAction(t *testing.T) {
 	w.receiveModelReport()
 	if w.checkingModels() {
 		t.Fatal("obsolete refresh survived account switch")
+	}
+}
+
+func TestInsightsAndLiveLabels(t *testing.T) {
+	w := &Window{view: "connected", status: map[string]any{"connected": true, "claudeEnabled": true, "activity": map[string]any{
+		"labels": map[string]any{"claude": "Thinking · 6s"}, "Today": map[string]any{"Requests": float64(2)}, "Week": map[string]any{"Requests": float64(9)}}}}
+	if label, kind := w.bridgeRowState(0); kind != "live" || label != "Thinking · 6s" {
+		t.Fatal(label, kind)
+	}
+	if metric(w.report()["Requests"]) != 2 {
+		t.Fatal("today")
+	}
+	w.weekly = true
+	if metric(w.report()["Requests"]) != 9 {
+		t.Fatal("week")
+	}
+	w.status["claudeEnabled"] = false
+	if label, _ := w.bridgeRowState(0); label != "Paused" {
+		t.Fatal(label)
+	}
+}
+
+func TestExperienceNavigationAndFailureRecovery(t *testing.T) {
+	w := isolatedPaintWindow(t, 96)
+	w.view = "connected"
+	w.status = map[string]any{"connected": true, "claudeEnabled": true, "activity": map[string]any{"unsaved": true, "labels": map[string]any{"claude": "2 live · Rate limited"}}}
+	w.render()
+	if w.control(idMore) == 0 || w.storageWarning() == "" {
+		t.Fatal("no fallback entry or storage notice")
+	}
+	if _, kind := w.bridgeRowState(0); kind != "error" {
+		t.Fatal("concurrent 429 hidden")
+	}
+	w.command(idInsights)
+	w.command(idWeek)
+	if !w.weekly || w.view != "insights" {
+		t.Fatal("period")
+	}
+	w.command(idSettings)
+	if !w.shortcut(0x1b) || w.view != "insights" || !w.weekly {
+		t.Fatal("settings lost source view")
+	}
+	if !w.shortcut(0x1b) || w.view != "connected" {
+		t.Fatal("back to dashboard")
+	}
+	w.status = map[string]any{"connected": false}
+	w.view = "device"
+	w.device = "synthetic"
+	w.code = "test"
+	w.endDevice("Code expired")
+	if w.view != "idle" || w.device != "" || w.code != "" {
+		t.Fatal("expired code retained")
+	}
+	w.view = "token"
+	w.accept(event{path: "/api/token-login", value: map[string]any{"reason": "network"}})
+	if w.tokenInvalid {
+		t.Fatal("network error invalidated a token")
 	}
 }

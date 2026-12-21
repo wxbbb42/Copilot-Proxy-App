@@ -50,6 +50,8 @@ func TestStartupStatusNeverTreatsUnknownAsSignedOut(t *testing.T) {
 		{"device", map[string]any{"ready": true, "connected": false}, "device"},
 		{"token", map[string]any{"ready": true, "connected": false}, "token"},
 		{"settings", map[string]any{"ready": true, "connected": true}, "settings"},
+		{"insights", map[string]any{"connected": true}, "insights"},
+		{"insights", map[string]any{"connected": false}, "idle"},
 		{"quitting", map[string]any{"ready": false}, "quitting"},
 	} {
 		if got := dashboardViewForStatus(tc.current, tc.status); got != tc.want {

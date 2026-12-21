@@ -6,7 +6,7 @@ enum Prism {
         ["idle", "token", "starting"].contains(view)
     }
 
-    static let mark = NSRect(x: 28, y: 20, width: 28, height: 28)
+    static let mark = NSRect(x: 28, y: 21, width: 26, height: 26)
 
     static func point(_ t: Double, lane: Double) -> CGPoint {
         CGPoint(x: 200 + lane * (6 + 252*t*t), y: 99 + 128*t)
@@ -25,7 +25,7 @@ enum Prism {
             owner.drawArtwork("bifrost-template", in: mark, tint: colors.text)
             return
         }
-        owner.drawArtwork("bifrost", in: mark, tint: nil)
+        owner.drawArtwork("bifrost-template", in: mark, tint: colors.accent)
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !owner.dither.isHidden else { return }
         if !large {
             if owner.currentView == "connected" && owner.dither.active {
@@ -64,7 +64,7 @@ enum Prism {
     // the alpha mask so the wordmark and toolbar never change brightness.
     static func shimmer(_ owner: AppDelegate) {
         let t = owner.dither.phase.truncatingRemainder(dividingBy: 3.6)
-        guard t < 1.2, let mask = owner.artwork["bifrost-mask"] else { return }
+        guard t < 1.2, let mask = owner.artwork["bifrost-template"] else { return }
         let center = mark.maxY + 6 - t * 34
         for j in -6...6 {
             let y = center + CGFloat(j)

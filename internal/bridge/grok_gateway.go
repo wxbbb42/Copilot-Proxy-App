@@ -149,7 +149,7 @@ func (a *App) grokGateway(w http.ResponseWriter, r *http.Request) {
 			fail(gatewayFailure(401, "Grok bridge session changed"))
 			return
 		}
-		response, e := a.request(ctx, "POST", "https://api.githubcopilot.com"+upstreamPath, bytes, grokRequestHeaders(bearer, body, path))
+		response, e := a.request(activityContext(ctx, str(model["id"])), "POST", "https://api.githubcopilot.com"+upstreamPath, bytes, grokRequestHeaders(bearer, body, path))
 		if e != nil {
 			fail(e)
 			return

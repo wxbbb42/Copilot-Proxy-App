@@ -32,6 +32,16 @@ The registry defines the stable ID, display name, menu image and launch support 
 
 The [Cocoa build manifest](../macos/manifest.json) lists shared Swift sources and resources. Production supplies [main.swift](../macos/main.swift). Each test supplies its own entry point in a temporary bundle. The historical WebKit reference and [legacy JavaScript](../legacy/README.md) remain development tools.
 
+## Activity and update checks
+
+[Activity](../internal/activity) wraps the five desktop inference handlers. An operation becomes visible when a client request reaches a Copilot inference POST. Only this context carries the meter, so background validation and control calls stay outside usage totals. A bounded body observer consumes only bytes already read by the client adapter. Small JSON responses and single-line SSE data frames up to 256 KiB can supply usage. Partial reports are never extrapolated. The authenticated status response supplies live labels and daily summaries to both native front ends.
+
+[Update checks](../internal/bridge/updates.go) use a separate public HEAD request to the repository's latest-release page. A validated stable tag drives version comparison. Both front ends use a fixed release URL, with no installer execution.
+
 ## Compatibility
 
 See [naming and compatibility](BRANDING.md) for the complete mapping. The application name is Bifröst. Installer filenames use ASCII. The existing bundle ID, startup keys, local state directory, environment names, configuration ownership markers and provider IDs remain stable. These identities allow upgrades to find and restore existing settings. The two app names share one installation state.
+
+## Graceful quit
+
+[Request admission](../internal/bridge/drain.go) counts incoming inference handlers before the first upstream call. UI usage statistics count only requests sent upstream. The native clients check for active handlers before quitting. Waiting blocks new inference calls while existing handlers finish. Status and cancellation remain accessible. During pause and disconnect, the action lock and a scoped admission hold keep new requests from slipping past confirmation. The UI can retry failed restoration steps without rewriting external edits.

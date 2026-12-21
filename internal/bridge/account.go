@@ -119,6 +119,8 @@ func (a *App) validateToken(ctx context.Context, token, method string) (object, 
 	a.rawAt = time.Time{}
 	a.usage = nil
 	a.usageAt = time.Time{}
+	a.meter.Flush()
+	a.meter = a.meterFor(a.state)
 	a.accountGeneration++
 	a.modelRefresh = refreshState{}
 	a.resetImagesLocked()

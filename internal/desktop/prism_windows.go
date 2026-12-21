@@ -28,19 +28,16 @@ func (w *Window) paintPrismBase(img *image.NRGBA, scale float64, theme dashboard
 			})
 		}
 	}
-	name := "bifrost"
-
-	if w.highContrast {
-		name = "bifrost-template"
-	}
-	size := int(math.Round(scale * 28))
+	name := "bifrost-template"
+	size := int(math.Round(scale * 26))
 	mark := w.artworkAt(name, size)
-	visualPaint(img, scale, visualRect{28, 20, 28, 28}, func(x, y float64) color.NRGBA {
-		c := mark.NRGBAAt(int((x-28)*scale), int((y-20)*scale))
-		if name == "bifrost-template" {
-			return visualNRGBA(theme.Foreground, float64(c.A)/255)
+	visualPaint(img, scale, visualRect{28, 21, 26, 26}, func(x, y float64) color.NRGBA {
+		c := mark.NRGBAAt(int((x-28)*scale), int((y-21)*scale))
+		ink := theme.Accent
+		if w.highContrast {
+			ink = theme.Foreground
 		}
-		return c
+		return visualNRGBA(ink, float64(c.A)/255)
 	})
 }
 
@@ -50,7 +47,7 @@ func (w *Window) paintPrismMotion(img *image.NRGBA, scale float64, theme dashboa
 		return
 	}
 	if !portalView(w.view) {
-		if w.view == "connected" {
+		if w.view == "connected" && !w.statusStale && metric(w.activity()["count"]) > 0 {
 			for _, row := range dashboardBridges {
 				if w.status[row.Enabled()] == true {
 					w.paintMarkShimmer(img, scale)
@@ -93,10 +90,10 @@ func (w *Window) paintMarkShimmer(img *image.NRGBA, scale float64) {
 	if t >= 1.2 {
 		return
 	}
-	mask := w.artworkAt("bifrost-mask", int(math.Round(scale*28)))
+	mask := w.artworkAt("bifrost-template", int(math.Round(scale*26)))
 	center := 54 - t*34
-	visualPaint(img, scale, visualRect{28, 20, 28, 28}, func(x, y float64) color.NRGBA {
-		a := mask.NRGBAAt(int((x-28)*scale), int((y-20)*scale)).A
+	visualPaint(img, scale, visualRect{28, 21, 26, 26}, func(x, y float64) color.NRGBA {
+		a := mask.NRGBAAt(int((x-28)*scale), int((y-21)*scale)).A
 		return visualNRGBA(0xffffff, .7*float64(a)/255*math.Exp(-(y-center)*(y-center)/12))
 	})
 }

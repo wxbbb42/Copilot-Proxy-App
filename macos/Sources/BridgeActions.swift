@@ -15,6 +15,13 @@ extension AppDelegate {
 
     func action(_ path: String, _ body: [String: Any] = [:]) {
         guard !busy, !terminating,startupState == .ready else { return }
+        var payload=body
+        if path=="/api/disconnect" {
+            payload["interruptCount"] = inFlight["total"] ?? 0
+        } else if let provider=Provider.all.first(where:{$0.toggle==path}),status[provider.enabled] as? Bool == true {
+            payload["interruptCount"] = inFlight[provider.id] ?? 0
+        }
+        guard confirmAction(path) else { return }
         busy = true
         activePath=path
         if path == "/api/token-login" {tokenInvalid=false}
@@ -31,7 +38,7 @@ extension AppDelegate {
         }) { actionFocus = field }
         notice = launchProvider == nil ? "Working...":""
         render()
-        request(path, body: body) { [weak self] value, error in
+        request(path, body: payload) { [weak self] value, error in
             guard let self else { return }
             guard !self.terminating,!self.backendExited,self.startupState == .ready else{return}
             self.busy = false
@@ -39,7 +46,21 @@ extension AppDelegate {
             self.notice = launchProvider == nil ? error ?? "":""
             if let launchKey {(self.controls[launchKey] as? NativeButton)?.failed=error != nil}
             if let launchProvider,error != nil {self.setProviderLaunchStatus(launchProvider,.failed,clearAfter:6)}
-            if path=="/api/token-login", error != nil {self.tokenInvalid=true;self.actionFocus=self.controls["token"]}
+            if let error {
+                if path == "/api/poll" { self.endDevice("Could not verify the code. Connect again."); return }
+                if path == "/api/token-login" {self.tokenInvalid=false;self.actionFocus=self.controls["login"]}
+                if path == "/api/disconnect" || path.hasPrefix("/api/toggle-") {
+                    let alert = NSAlert()
+                    alert.messageText = path == "/api/disconnect" ? "Disconnect failed" : "Bridge change failed"
+                    alert.informativeText = error
+                    alert.addButton(withTitle:"OK")
+                    if path == "/api/disconnect" {alert.addButton(withTitle:"Retry")}
+                    self.showWindow()
+                    alert.beginSheetModal(for:self.window){ reply in
+                        if reply == .alertSecondButtonReturn {self.disconnect()}
+                    }
+                }
+            }
             if let value, error == nil {
                 switch path {
                 case "/api/models/refresh":
@@ -70,15 +91,18 @@ extension AppDelegate {
                         let reason = value["error"] as? String ?? ""
                         if reason == "slow_down" { self.pollInterval += 5 }
                         else if reason != "authorization_pending", !reason.isEmpty {
-                            self.deviceCode = ""
-                            self.notice = "GitHub authorization: \(reason)"
+                            self.endDevice(reason == "access_denied" ? "Access denied. Connect again to retry." : "Code expired. Connect again to get a new code.")
+                            return
                         }
                         self.nextPoll = Date().addingTimeInterval(self.pollInterval)
                     } else {
                         self.notice = ["invalid_token": "That token isn't valid. Check you copied the whole thing.",
                                        "no_copilot": "This token works, but the account has no Copilot access. A new token won't help — the subscription needs checking.",
                                        "network": "Couldn't reach GitHub. Check your connection and try again."][value["reason"] as? String ?? ""] ?? "GitHub couldn't verify this token right now. Try again in a moment."
-                        if path=="/api/token-login" {self.tokenInvalid=true;self.actionFocus=self.controls["token"]}
+                        if path=="/api/token-login" {
+                            self.tokenInvalid = value["reason"] as? String == "invalid_token"
+                            self.actionFocus=self.controls[self.tokenInvalid ? "token":"login"]
+                        } else { self.endDevice(self.notice); return }
                     }
                 case "/api/settings":
                     self.settings = value

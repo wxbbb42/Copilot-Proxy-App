@@ -27,7 +27,7 @@ final class NativeButton: NSButton {
     var failed = false
     var animateEffects: Bool {owner?.dither.frozen != true && window?.isVisible == true && window?.isMiniaturized == false && !NSApp.isHidden && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion}
     var bridgeButton: Bool {["claude","codex","grok","antigravity","workbuddy"].contains(key)}
-    var toggleRect:NSRect {NSRect(x:280,y:14,width:44,height:24)}
+    var toggleRect:NSRect {NSRect(x:292,y:14,width:44,height:24)}
     var launcherArtworkName: String? {
         let suffix = "Launch"
         guard key.hasSuffix(suffix) else { return nil }
@@ -36,9 +36,9 @@ final class NativeButton: NSButton {
     }
     func transitionFrame() {
         let now=CACurrentMediaTime()
-        let hoverProgress=min(1,(now-hoverStart)/0.2)
+        let hoverProgress=min(1,(now-hoverStart)/0.15)
         hoverAmount=hoverFrom+(CGFloat(hover ? 1:0)-hoverFrom)*CGFloat(cssEase(hoverProgress,x1:0.25,y1:0.1,x2:0.25,y2:1))
-        let toggleProgress=min(1,(now-toggleStart)/0.3)
+        let toggleProgress=min(1,(now-toggleStart)/0.22)
         if toggleAmount != nil {toggleAmount=toggleFrom+(toggleTarget-toggleFrom)*CGFloat(cssEase(toggleProgress,x1:0.25,y1:0.1,x2:0.25,y2:1))}
         needsDisplay=true
         if (hoverProgress>=1 && toggleProgress>=1) || !animateEffects {
@@ -94,7 +94,7 @@ final class NativeButton: NSButton {
             let animation = CABasicAnimation(keyPath: "shadowOpacity")
             animation.fromValue = layer?.presentation()?.shadowOpacity ?? layer?.shadowOpacity ?? 0
             animation.toValue = value && isEnabled ? opacity:0
-            animation.duration = animateEffects ? 0.2:0
+            animation.duration = animateEffects ? 0.15:0
             animation.timingFunction=CAMediaTimingFunction(controlPoints:0.25,0.1,0.25,1)
             layer?.add(animation, forKey: "hover")
             layer?.shadowOpacity = value && isEnabled ? opacity:0
@@ -116,12 +116,16 @@ final class NativeButton: NSButton {
         if presses {pressFeedback(false)}
     }
     override func keyDown(with event:NSEvent) {prepareForKeyboardActivation();super.keyDown(with:event)}
+    private func liveWidth(value:String) -> CGFloat {
+        let caption = (value as NSString).size(withAttributes:[.font:NSFont.monospacedDigitSystemFont(ofSize:11.5,weight:.medium)]).width
+        return min(176,max(64,205-ceil(caption)))
+    }
     func pressFeedback(_ pressed:Bool) {
         wantsLayer=true
         let scale:CGFloat=pressed ? 0.97:1
         let animation=CABasicAnimation(keyPath:"transform.scale")
         animation.fromValue=layer?.presentation()?.value(forKeyPath:"transform.scale") ?? 1
-        animation.toValue=scale;animation.duration=animateEffects ? 0.2:0
+        animation.toValue=scale;animation.duration=animateEffects ? (pressed ? 0.11 : 0.15):0
         animation.timingFunction=CAMediaTimingFunction(controlPoints:0.25,0.1,0.25,1)
         layer?.add(animation,forKey:"button-press");layer?.transform=CATransform3DMakeScale(scale,scale,1)
     }
@@ -131,49 +135,63 @@ final class NativeButton: NSButton {
         let font = NSFont.systemFont(ofSize: 14, weight: .semibold)
         switch key {
         case "claude", "codex", "grok", "antigravity", "workbuddy":
-            nativeText(title,in:NSRect(x:57,y:8,width:190,height:15),font:.systemFont(ofSize:12),color:c.muted)
+            let model = (owner?.activity["models"] as? [String:String])?[key] ?? ""
             let on = state == .on
-            if on, let additions = owner?.modelRefresh["added"] as? [String: Int],
-               let count = additions[key], count > 0 {
-                nativeText("+\(count) new", in: NSRect(x: 200, y: 18, width: 65, height: 16),
-                           font: .systemFont(ofSize: 11, weight: .semibold), color: c.accent, alignment: .right)
+            let activeModel = on && !model.isEmpty
+            let additions = owner?.modelRefresh["added"] as? [String:Int]
+            let count = additions?[key] ?? 0
+            let hint = owner?.reopen[key] == true ? "Reopen" : count > 0 ? "+\(count) new" : ""
+            nativeText(title,in:NSRect(x:44,y:activeModel ? 7:17,width:123,height:20),
+                       font:.systemFont(ofSize:14,weight:.medium),color:on ? c.text:c.muted)
+            if activeModel {
+                nativeText(model,in:NSRect(x:44,y:28,width:liveWidth(value: owner?.providerStatusText(key) ?? ""),height:16),font:.systemFont(ofSize:11),color:c.muted)
             }
             let launch = owner?.providerLaunchStatus[key]
-            let value = launch == .opening ? "Opening…" : launch == .failed ? "Open failed" : launch == .restartRequired ? "Restart required" : on ? "Active" : "Paused"
-            let dotColor = launch == .failed || launch == .restartRequired ? c.danger : launch == .opening || on ? c.dot:c.dotGray
-            let valueColor = launch == .failed || launch == .restartRequired ? c.danger:c.text
-            let time=owner?.dither.frozen == true ? owner?.dither.phase ?? 0:CACurrentMediaTime()-pulseStarted
-            NSGraphicsContext.saveGraphicsState();NSGraphicsContext.current?.cgContext.setAlpha(on || launch == .opening ? cssPulse(time):1)
-            NSGraphicsContext.current?.cgContext.beginTransparencyLayer(auxiliaryInfo:nil)
-            withShadow(on || launch == .opening ? c.dotShadow:.clear,blur:8) {let dot=NSBezierPath(ovalIn:NSRect(x:57,y:31,width:8,height:8));dotColor.setFill();dot.fill()}
-            NSGraphicsContext.current?.cgContext.endTransparencyLayer()
-            NSGraphicsContext.restoreGraphicsState()
-            nativeText(value, in: NSRect(x:77,y:27,width:165,height:16),
-                       font: .systemFont(ofSize: 13, weight: .medium), color: valueColor)
-            NSGraphicsContext.saveGraphicsState();NSGraphicsContext.current?.cgContext.setAlpha(isEnabled ? 1:0.65)
-            NSGraphicsContext.current?.cgContext.beginTransparencyLayer(auxiliaryInfo:nil)
-            let progress=toggleAmount ?? (on ? 1:0),track=c.track.blended(withFraction:progress,of:c.on)!,edge=c.toggleBorder.blended(withFraction:progress,of:c.on)!
-            withShadow(c.onShadow.withAlphaComponent(c.onShadow.alphaComponent*progress),blur:12) {rounded(toggleRect,radius:12,fill:track,border:edge)}
-            withShadow(.black.withAlphaComponent(0.3),blur:3,y:1) {let knob=NSBezierPath(ovalIn:NSRect(x:283+20*progress,y:17,width:18,height:18));NSColor.white.blended(withFraction:progress,of:c.onInk)!.setFill();knob.fill()}
-            NSGraphicsContext.current?.cgContext.endTransparencyLayer()
-            NSGraphicsContext.restoreGraphicsState()
+            let value = owner?.providerStatusText(key) ?? "Paused"
+            let problem = ["Failed","Rate limited","Stalled","stalled","Incomplete","unavailable"].contains { value.contains($0) }
+            let running = (owner?.activity["running"] as? [String:Int])?[key] ?? 0
+            let live = !problem && (launch == .opening || (on && running > 0))
+            let alert = problem || launch == .failed || launch == .restartRequired
+            let caption = on && !hint.isEmpty && !live && !alert ? hint : value
+            let ink = alert ? c.danger : (live || caption != value) ? c.accent : c.muted
+            let captionFont = NSFont.monospacedDigitSystemFont(ofSize:11.5,weight:live ? .medium:.regular)
+            let extent = min(146,ceil((caption as NSString).size(withAttributes:[.font:captionFont]).width))
+            let y: CGFloat = 19
+            nativeText(caption,in:NSRect(x:278-extent,y:y,width:extent+1,height:17),font:captionFont,color:ink,alignment:.right)
+            if live {
+                let t = owner?.dither.phase ?? 0
+                let moving = owner?.dither.active == true && owner?.increaseContrastRequested != true
+                    && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                c.accent.setFill()
+                for i in 0..<4 {
+                    let h = moving ? 3+8*abs(sin(5*t+Double(i)*0.85)) : [4,9,12,6][i]
+                    NSBezierPath(roundedRect:NSRect(x:260-extent+CGFloat(i)*3.5,y:y+7-h/2,width:2,height:h),xRadius:1,yRadius:1).fill()
+                }
+            }
+            let progress=toggleAmount ?? (on ? 1:0)
+            let track=c.track.blended(withFraction:progress,of:c.on)!
+            let rail=toggleRect.insetBy(dx:4,dy:2)
+            rounded(rail,radius:10,fill:track,border:owner?.increaseContrastRequested == true ? c.text:track)
+            (NativeColors.dark ? NativeColors.rgb(0xc1c5cb):.white).blended(withFraction:progress,of:c.onInk)!.setFill()
+            NSBezierPath(ovalIn:NSRect(x:299+16*progress,y:19,width:14,height:14)).fill()
         case _ where launcherArtworkName != nil:
             if let name = launcherArtworkName {
-                rounded(bounds,radius:8,fill:owner?.tileFill(c) ?? c.tile,border:failed ? c.danger:c.tileBorder.blended(withFraction:isEnabled ? hoverAmount:0,of:c.hoverBorder)!)
-                let size: CGFloat = name == "workbuddy" ? 30 : name == "codex" ? 24 : 20
+                let outlined = name=="workbuddy" || owner?.increaseContrastRequested == true
+                rounded(bounds,radius:8,fill:c.hover.withAlphaComponent(hoverAmount),border:failed ? c.danger : (outlined ? c.tileBorder:NSColor.clear).blended(withFraction:isEnabled ? hoverAmount:0,of:c.hoverBorder)!)
+                let size: CGFloat = name == "workbuddy" ? 30 : name == "codex" ? 27 : 23
                 owner?.drawArtwork(name, in: NSRect(x: (32-size)/2, y: (32-size)/2, width: size, height: size),
                                    tint: name == "claude" ? NativeColors.rgb(0xd97757) : name == "grok" ? c.text : nil)
             }
         case "startup", "tray":
-            rounded(bounds,radius:12,fill:owner?.panelFill(c) ?? c.panel,border:owner?.panelBorder(c) ?? c.border)
-            nativeText(title, in: NSRect(x: 16, y: 14, width: 256, height: 24), font: font, color: fg)
-            rounded(NSRect(x: 294, y: 16, width: 20, height: 20), radius: 4,
-                    fill: state == .on ? c.accent : c.button, border: state == .on ? c.accent : c.muted)
+            (owner?.panelBorder(c) ?? c.border).setFill(); NSRect(x:0,y:87,width:336,height:1).fill()
+            nativeText(title, in: NSRect(x: 0, y: 14, width: 256, height: 24), font: font, color: fg)
+            rounded(NSRect(x: 314, y: 16, width: 20, height: 20), radius: 4,
+                    fill: state == .on ? c.on : c.button, border: state == .on ? c.on : c.muted)
             if state == .on {
                 let tick = NSBezierPath()
-                tick.move(to: NSPoint(x: 298, y: 26))
-                tick.line(to: NSPoint(x: 302, y: 30))
-                tick.line(to: NSPoint(x: 310, y: 21))
+                tick.move(to: NSPoint(x: 318, y: 26))
+                tick.line(to: NSPoint(x: 322, y: 30))
+                tick.line(to: NSPoint(x: 330, y: 21))
                 tick.lineWidth = 2
                 c.onInk.setStroke()
                 tick.stroke()
@@ -185,20 +203,36 @@ final class NativeButton: NSButton {
                        alignment: key == "project" ? .right : .center)
         default:
             let connection = key == "disconnect"
-            let primary = key == "done"
-            let statusColor = c.danger
-            let textColor = connection ? statusColor : fg
+            let primary = key == "period" && owner?.weekly == false || key == "week" && owner?.weekly == true
+            let statusColor = c.muted.blended(withFraction:hoverAmount,of:c.danger)!
+            let solid = ["connect","login","done"].contains(key)
+            let textColor = solid ? c.background : connection ? statusColor : fg
             let progress=isEnabled ? (isHighlighted ? 1:hoverAmount):0
             let fill=primary ? c.on:connection ? c.danger.withAlphaComponent(disconnectFillAlpha(progress)):c.button.blended(withFraction:progress,of:c.hover)!
             let baseBorder=key == "theme" || key == "copy" ? c.codeBorder:c.buttonBorder
             let border=key=="copy" && owner?.copied == true ? c.dot:primary ? c.on:connection ? c.danger.withAlphaComponent(disconnectBorderAlpha(progress)):baseBorder.blended(withFraction:progress,of:c.hoverBorder)!
             let radius:CGFloat=key == "theme" || key == "disconnect" ? 8:key == "copy" ? 6:10
-            if (key == "theme" || key == "modelRefresh") && owner?.increaseContrastRequested != true {
+            if ["period","week"].contains(key) {
+                let selected = NativeColors.dark ? NativeColors.rgb(0x34373e) : NativeColors.rgb(0xe3e6eb)
+                rounded(bounds,radius:8,fill:primary ? selected : c.hover.withAlphaComponent(progress),border:owner?.increaseContrastRequested == true ? c.text:.clear)
+            } else if solid {
+                let ink = c.text.blended(withFraction:progress*0.12,of:c.background)!
+                rounded(bounds,radius:9,fill:ink,border:ink)
+            } else if ["theme","modelRefresh","insights","more"].contains(key) && owner?.increaseContrastRequested != true {
                 rounded(bounds, radius: 16, fill: c.hover.withAlphaComponent(progress), border: .clear)
             } else {
                 rounded(bounds,radius:radius,fill:fill,border:border)
             }
-            if key == "modelRefresh" {
+            if key == "more" {
+                c.muted.setFill()
+                for x in [8,14,20] { NSBezierPath(ovalIn:NSRect(x:x,y:14,width:3,height:3)).fill() }
+            } else if key == "insights" {
+                let ink = (owner?.activity["count"] as? Int ?? 0) > 0 ? c.accent : c.muted
+                for (i,h) in [7,15,11].enumerated() {
+                    ink.setFill()
+                    NSBezierPath(roundedRect:NSRect(x:9+i*6,y:23-h,width:3,height:h),xRadius:1.5,yRadius:1.5).fill()
+                }
+            } else if key == "modelRefresh" {
                 if owner?.checkingModels == true {
                     nativeText("•••", in: NSRect(x:0,y:7,width:32,height:18), font: font, color: c.accent, alignment: .center)
                 } else {
@@ -228,8 +262,8 @@ final class NativeButton: NSButton {
                 nativeText(title,in:NSRect(x:29,y:5,width:bounds.width-41,height:13),font:.systemFont(ofSize:11),color:owner?.copied == true ? c.dot:c.muted)
             } else {
                 nativeText(title,in:NSRect(x:2,y:bounds.height/2-(key == "disconnect" ? 7.5:8.5),width:bounds.width-4,height:22),
-                           font:key == "disconnect" ? .systemFont(ofSize:12,weight:.semibold):font,
-                           color: primary && isEnabled ? c.onInk : textColor, alignment: .center)
+                           font:key == "disconnect" ? .systemFont(ofSize:12,weight:.regular) : ["period","week"].contains(key) ? .systemFont(ofSize:12,weight:.medium) : font,
+                           color: ["period","week"].contains(key) && !primary ? c.muted : textColor, alignment: .center)
             }
         }
         if window?.firstResponder === self && keyboardFocus {

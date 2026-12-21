@@ -38,12 +38,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
     var pollInterval: TimeInterval = 5
     var nextPoll = Date.distantFuture
     var expires = Date.distantFuture
+    var history: [(String,String?)] = []
+    var waitingToQuit=false, quitChecking=false, quitApproved=false, creditNoticeSeen=false
+    var weekly = false
+    var checkingUpdates = false
     var busy = false
     var pendingModelRefresh: String?
     var modelRefresh: [String: Any] { status["modelRefresh"] as? [String: Any] ?? [:] }
     var checkingModels: Bool { pendingModelRefresh != nil || modelRefresh["running"] as? Bool == true }
     @objc func refreshModels() {
-        guard !checkingModels else { return }
+        guard !checkingModels, status["connected"] as? Bool == true else { return }
+        showWindow()
         action("/api/models/refresh")
     }
     func showModelReport(_ message: String) {
@@ -186,19 +191,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
         forcedIncreaseContrast ?? NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
     }
     func panelFill(_ colors: NativeColors) -> NSColor {
-        let rgb:UInt32=NativeColors.dark ? 0x211d1a:0xffffff
+        let rgb:UInt32=NativeColors.dark ? 0x191b20:0xffffff
         return NativeColors.rgba(rgb,materialIsActive ? (NativeColors.dark ? 0.90:0.88):1)
     }
     func panelBorder(_ colors: NativeColors) -> NSColor {
         if increaseContrastRequested {return colors.text}
-        return NativeColors.rgb(NativeColors.dark ? 0x3d352e:0xe7ddcf)
+        return NativeColors.rgb(NativeColors.dark ? 0x2b2e35:0xe1e4e8)
     }
     func rowDivider(_ colors: NativeColors) -> NSColor {
         if increaseContrastRequested {return colors.text}
-        return NativeColors.rgba(NativeColors.dark ? 0x5b4a3b:0x906137,NativeColors.dark ? 0.22:0.055)
+        return NativeColors.rgba(NativeColors.dark ? 0x43464e:0x606775,NativeColors.dark ? 0.22:0.055)
     }
     func tileFill(_ colors: NativeColors) -> NSColor {
-        let rgb:UInt32=NativeColors.dark ? 0x342e28:0xf9f4ec
+        let rgb:UInt32=NativeColors.dark ? 0x1c1e23:0xeff1f4
         return NativeColors.rgba(rgb,materialIsActive ? 0.94:1)
     }
     func syncMaterial() {
@@ -239,7 +244,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
         case .failed: return "Open failed"
         case .restartRequired: return "Restart required"
         case nil:
-            return status[key+"Enabled"] as? Bool == true ? "Active":"Paused"
+            if lastRefreshFailure != nil { return "Status unavailable" }
+            guard status[key+"Enabled"] as? Bool == true else {return "Paused"}
+            return (activity["labels"] as? [String:String])?[key] ?? "Active"
         }
     }
     func postProviderAnnouncement(_ message:String,element:NSView) {
@@ -260,7 +267,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
         launcher.setAccessibilityValue(value)
         launcher.setAccessibilityHelp("Open \(name). Current status: \(value).")
         launcher.setAccessibilityRoleDescription("\(name) launcher")
-        guard previous != value else{return}
+        guard previous?.components(separatedBy:" · ").first != value.components(separatedBy:" · ").first else{return}
         NSAccessibility.post(element:row,notification:.valueChanged)
         NSAccessibility.post(element:launcher,notification:.valueChanged)
         if announce {postProviderAnnouncement("\(name): \(value)",element:row)}
@@ -316,6 +323,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
         guard serverProcess?.isRunning == true else { completion(nil, "The native bridge is not running."); return }
         guard let url = URL(string: "http://127.0.0.1:\(UI_PORT)\(path)") else { completion(nil, "Invalid local URL."); return }
         var request = URLRequest(url: url)
+        if path.hasPrefix("/api/quit/") {request.timeoutInterval = 4}
         if body == nil {request.timeoutInterval = startupState == .waiting ? 1:10}
         request.setValue("Bearer \(controlToken)", forHTTPHeaderField: "Authorization")
         if let body {
@@ -351,6 +359,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
         guard !refreshing, !terminating, !busy, !backendExited else { return }
         refreshing = true
         let revision = stateRevision
+        let waitingAtPollStart = waitingToQuit
         request("/api/status") { [weak self] value, error in
             guard let self else { return }
             guard revision == self.stateRevision,!self.terminating,!self.backendExited else { self.refreshing = false; return }
@@ -369,12 +378,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
                 self.startupState = .ready
                 self.stopStartupTimers()
                 self.status = value
+                if waitingAtPollStart && self.waitingToQuit && self.inFlight["total"] == 0 { self.finishQuit(); return }
+                if !connected { self.history.removeAll { $0.0=="connected" || $0.0=="insights" };self.creditNoticeSeen=false }
                 self.receiveModelReport(connected)
                 if firstReady || self.notice == self.lastRefreshFailure {self.notice=""}
                 self.lastStartupFailure=nil;self.lastRefreshFailure=nil
                 if firstReady {self.currentView=connected ? "connected":"idle"}
-                else if self.currentView != "settings",connected {self.currentView="connected"}
-                else if self.currentView == "connected",!connected {self.currentView="idle"}
+                else if !["settings","insights"].contains(self.currentView),connected {self.currentView="connected"}
+                else if ["connected","insights"].contains(self.currentView),!connected {self.currentView="idle"}
                 self.render()
             } else {
                 self.refreshing=false
@@ -403,7 +414,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
 
     func pollDevice() {
         guard !deviceCode.isEmpty, !busy, Date() >= nextPoll else { return }
-        if Date() >= expires { deviceCode = ""; notice = "GitHub authorization expired. Connect again."; render(); return }
+        if Date() >= expires { endDevice("Code expired. Connect again to get a new code."); return }
         action("/api/poll", ["device_code": deviceCode])
     }
 
@@ -424,10 +435,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
     @objc func openAntigravity() { action(Provider.named("antigravity").open) }
     @objc func openWorkBuddy() { action(Provider.named("workbuddy").open) }
     @objc func disconnect() { action("/api/disconnect") }
-    @objc func settingsView() { currentView = "settings"; notice = ""; render(); window.makeFirstResponder(controls["startup"]) }
+    @objc func settingsView() { guard startupState == .ready, !busy, currentView != "device" else { return }; enterPage("settings") }
     @objc func saveStartup() { action("/api/settings", ["startAtLogin": (controls["startup"] as? NSButton)?.state == .on]) }
     @objc func saveTray() { action("/api/settings", ["closeToTray": (controls["tray"] as? NSButton)?.state == .on]) }
-    @objc func done() { deviceCode = ""; currentView = status["connected"] as? Bool == true ? "connected" : "idle"; notice = ""; render(); window.makeFirstResponder(controls["settings"]) }
+
     @objc func copyCode() {
         NSPasteboard.general.clearContents()
         if !NSPasteboard.general.setString((controls["code"] as? NativeLabel)?.stringValue ?? "", forType: .string) { notice = "Could not write clipboard." }
@@ -491,6 +502,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !closeToTray }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if terminating { return .terminateLater }
+        if !quitApproved, serverProcess?.isRunning == true, startupState == .ready, status["inFlight"] != nil {
+            DispatchQueue.main.async { [weak self] in self?.requestSafeQuit() }
+            return .terminateCancel
+        }
         terminating = true
         stopStartupTimers()
         desktopTimer?.invalidate()

@@ -19,8 +19,8 @@ func TestCompactDeviceSpinnerUsesItsVisibleCenter(t *testing.T) {
 
 func TestWindowsCanvasAndPrimarySurfacesAreSolid(t *testing.T) {
 	wantRGB := map[bool]map[string]uint32{
-		true:  {"base": 0x100e0d, "panel": 0x211d1a, "tile": 0x342e28, "button": 0x2a2521, "button-hover": 0x4c3e32, "code": 0x171411},
-		false: {"base": 0xfaf6ef, "panel": 0xffffff, "tile": 0xf9f4ec, "button": 0xfffefd, "button-hover": 0xf6edde, "code": 0xf7eee0},
+		true:  {"base": 0x101114, "panel": 0x191b20, "tile": 0x1c1e23, "button": 0x24262b, "button-hover": 0x393b42, "code": 0x181a1e},
+		false: {"base": 0xf9fafb, "panel": 0xffffff, "tile": 0xeff1f4, "button": 0xfeffff, "button-hover": 0xeaedf0, "code": 0xebeef1},
 	}
 	for _, dark := range []bool{false, true} {
 		w := &Window{dpi: 96, view: "idle", dark: dark, noTransitions: true, palette: themePalette(dark, false), status: map[string]any{}, settings: map[string]any{}}
@@ -82,6 +82,10 @@ func TestPrismMotionAndAccessibility(t *testing.T) {
 		t.Fatal("all paused bridges must stop moving")
 	}
 	w.status["claudeEnabled"] = true
+	if !bytes.Equal(frame(0), frame(1)) {
+		t.Fatal("idle clients should stay still")
+	}
+	w.status["activity"] = map[string]any{"count": float64(1), "labels": map[string]any{"claude": "Streaming · 2s"}}
 	if bytes.Equal(frame(0), frame(1)) {
 		t.Fatal("an active bridge should light the header")
 	}

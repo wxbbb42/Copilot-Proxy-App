@@ -11,9 +11,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/activity"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/brand"
 
 	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
@@ -48,6 +50,8 @@ type session struct {
 	Method       string `json:"authMethod"`
 }
 type App struct {
+	admission                     admission
+	meter                         *activity.Meter
 	imageSummary                  string
 	modelRefresh                  refreshState // protected by mu
 	workbuddyHistory              *workbuddyChatHistory
@@ -166,8 +170,8 @@ func (a *App) Start() error {
 		port    *int
 		handler http.HandlerFunc
 	}{
-		{&ports.Codex, a.codex}, {&ports.Control, a.control}, {&ports.Claude, a.claudeGateway},
-		{&ports.Grok, a.grokGateway}, {&ports.Antigravity, a.antigravityGateway}, {&ports.WorkBuddy, a.workbuddyGateway},
+		{&ports.Codex, a.tracked("codex", a.codex)}, {&ports.Control, a.control}, {&ports.Claude, a.tracked("claude", a.claudeGateway)},
+		{&ports.Grok, a.tracked("grok", a.grokGateway)}, {&ports.Antigravity, a.tracked("antigravity", a.antigravityGateway)}, {&ports.WorkBuddy, a.tracked("workbuddy", a.workbuddyGateway)},
 	}
 	listeners := []net.Listener{}
 	for _, endpoint := range endpoints {
@@ -219,6 +223,7 @@ func (a *App) initialize() {
 	}
 	a.mu.Lock()
 	a.state = saved
+	a.meter = a.meterFor(saved)
 	if sessionError != nil {
 		a.lastError = sessionError.Error()
 	}
@@ -306,6 +311,7 @@ func (a *App) Stop() error {
 		}
 		a.wg.Wait()
 		a.models.wg.Wait()
+		a.flushInsights()
 		log.Printf("Bifröst shutdown: workers stopped; restoring managed configuration")
 		a.actions.Lock()
 		a.mu.RLock()
@@ -335,5 +341,13 @@ func (a *App) Stop() error {
 }
 
 func (a *App) request(ctx context.Context, method, address string, body []byte, h http.Header) (*http.Response, error) {
-	return copilot.Do(a.client, ctx, method, address, body, h)
+	inference := method == "POST" && strings.HasPrefix(address, "https://api.githubcopilot.com/")
+	if inference {
+		ctx = traceInference(ctx)
+	}
+	res, err := copilot.Do(a.client, ctx, method, address, body, h)
+	if inference {
+		activity.Observe(ctx, res)
+	}
+	return res, err
 }

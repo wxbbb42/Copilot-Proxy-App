@@ -57,6 +57,15 @@ const (
 	idWorkBuddy
 	idOpenWorkBuddy
 	idRefreshModels
+	idInsights
+	idPeriod
+	idDetails
+	idInsightsDone
+	idUpdates
+	idWeek
+	idCancelDevice
+	idCancelWait
+	idMore
 )
 
 const (
@@ -124,57 +133,62 @@ type event struct {
 	revision uint64
 }
 type Window struct {
-	pendingModelRefresh                                                                        string
-	copiedUntil                                                                                time.Time
-	usageFrom, usageTarget                                                                     float64
-	usageAt                                                                                    time.Time
-	launchErrorID                                                                              int
-	launchRestartID                                                                            int
-	aboutVersion, aboutReleaseDate                                                             string
-	pendingLaunchID                                                                            int
-	staticSurface                                                                              *image.NRGBA
-	tokenErrorShift, tokenErrorHeight                                                          int
-	tokenErrorLines                                                                            []string
-	pageAt                                                                                     time.Time
-	lastVisualView                                                                             string
-	noTransitions, reducedMotion                                                               bool
-	app                                                                                        *bridge.App
-	Handle                                                                                     uintptr
-	controls                                                                                   []control
-	view                                                                                       string
-	notice, code, device, verification                                                         string
-	deviceExpiry, nextPoll                                                                     time.Time
-	interval                                                                                   time.Duration
-	status, settings                                                                           map[string]any
-	events                                                                                     chan event
-	client                                                                                     *http.Client
-	polling                                                                                    atomic.Bool
-	busy                                                                                       bool
-	appearancePending                                                                          bool
-	appearancePrevious                                                                         string
-	focus                                                                                      uintptr
-	tray                                                                                       bool
-	dpi                                                                                        int
-	font, heading, small, tiny, bold, codeFont, inputFont, symbolFont, icon, brush, inputBrush uintptr
-	dark                                                                                       bool
-	highContrast                                                                               bool
-	foreground, background                                                                     uintptr
-	palette                                                                                    palette
-	artwork                                                                                    map[string]image.Image
-	scaledArtwork                                                                              map[artworkKey]*image.NRGBA
-	smallIcon                                                                                  uintptr
-	taskbar                                                                                    uint32
-	animation                                                                                  bool
-	phase                                                                                      float64
-	noticeUntil                                                                                time.Time
-	stateRevision                                                                              uint64
-	tokenInvalid                                                                               bool
-	surface                                                                                    *image.NRGBA
-	toggleTransitions                                                                          [5]visualTransition
-	lastToggle                                                                                 [5]bool
-	visualInitialized                                                                          bool
-	keyboardFocus                                                                              bool
-	badgeFont, valueFont, footerFont, smallBold, tinyBold                                      uintptr
+	history                                                                                            []previousPage
+	statusStale, waitingToQuit, quitPrompt, creditNoticeSeen                                           bool
+	tickMS                                                                                             int
+	trayTip                                                                                            string
+	weekly, checkingUpdates                                                                            bool
+	pendingModelRefresh                                                                                string
+	copiedUntil                                                                                        time.Time
+	usageFrom, usageTarget                                                                             float64
+	usageAt                                                                                            time.Time
+	launchErrorID                                                                                      int
+	launchRestartID                                                                                    int
+	aboutVersion, aboutReleaseDate                                                                     string
+	pendingLaunchID                                                                                    int
+	staticSurface                                                                                      *image.NRGBA
+	tokenErrorShift, tokenErrorHeight                                                                  int
+	tokenErrorLines                                                                                    []string
+	pageAt                                                                                             time.Time
+	lastVisualView                                                                                     string
+	noTransitions, reducedMotion                                                                       bool
+	app                                                                                                *bridge.App
+	Handle                                                                                             uintptr
+	controls                                                                                           []control
+	view                                                                                               string
+	notice, code, device, verification                                                                 string
+	deviceExpiry, nextPoll                                                                             time.Time
+	interval                                                                                           time.Duration
+	status, settings                                                                                   map[string]any
+	events                                                                                             chan event
+	client                                                                                             *http.Client
+	polling                                                                                            atomic.Bool
+	busy                                                                                               bool
+	appearancePending                                                                                  bool
+	appearancePrevious                                                                                 string
+	focus                                                                                              uintptr
+	tray                                                                                               bool
+	dpi                                                                                                int
+	font, heading, figure, small, tiny, bold, codeFont, inputFont, symbolFont, icon, brush, inputBrush uintptr
+	dark                                                                                               bool
+	highContrast                                                                                       bool
+	foreground, background                                                                             uintptr
+	palette                                                                                            palette
+	artwork                                                                                            map[string]image.Image
+	scaledArtwork                                                                                      map[artworkKey]*image.NRGBA
+	smallIcon                                                                                          uintptr
+	taskbar                                                                                            uint32
+	animation                                                                                          bool
+	phase                                                                                              float64
+	noticeUntil                                                                                        time.Time
+	stateRevision                                                                                      uint64
+	tokenInvalid                                                                                       bool
+	surface                                                                                            *image.NRGBA
+	toggleTransitions                                                                                  [5]visualTransition
+	lastToggle                                                                                         [5]bool
+	visualInitialized                                                                                  bool
+	keyboardFocus                                                                                      bool
+	badgeFont, valueFont, footerFont, smallBold, tinyBold                                              uintptr
 }
 
 //go:uintptrescapes
@@ -262,6 +276,14 @@ func (w *Window) build() error {
 		style                   uintptr
 	}{
 		{"STATIC", "Bifröst", "all", 1, 28, 20, 170, 28, 0},
+		{"BUTTON", "Usage insights", "connected", idInsights, 260, 19, 32, 32, 0x10000},
+		{"BUTTON", "More actions", "all", idMore, 222, 19, 32, 32, 0x10000},
+		{"BUTTON", "Cancel", "device", idCancelDevice, 144, 393, 112, 32, 0x10000},
+		{"BUTTON", "Cancel pending quit", "all", idCancelWait, 32, 428, 336, 25, 0x10000},
+		{"BUTTON", "Today", "insights", idPeriod, 222, 62, 69, 32, 0x10000},
+		{"BUTTON", "7 days", "insights", idWeek, 294, 62, 74, 32, 0x10000},
+		{"BUTTON", "Details", "insights", idDetails, 32, 393, 162, 36, 0x10000},
+		{"BUTTON", "Back", "insights", idInsightsDone, 206, 393, 162, 36, 0x10000},
 		{"BUTTON", "Refresh &models", "connected", idRefreshModels, 298, 19, 32, 32, 0x10000},
 		{"BUTTON", "Toggle light/dark &mode", "all", idTheme, 336, 19, 32, 32, 0x10000},
 		{"STATIC", "Starting Bifröst…", "starting", idStartingTitle, 32, 215, 336, 20, 1},
@@ -276,24 +298,24 @@ func (w *Window) build() error {
 		{"BUTTON", "Open GitHub", "device", idBrowser, 53, 200, 294, 18, 0x10000},
 		{"STATIC", "", "device", 6, 53, 229, 294, 38, 1},
 		{"BUTTON", "&Copy", "device", idCopy, 165, 277, 70, 23, 0x10000},
-		{"STATIC", "", "connected", 7, 51, 76, 175, 27, 0},
-		{"BUTTON", "&Disconnect", "connected", idDisconnect, 252, 75, 97, 29, 0x10000},
-		{"STATIC", "", "connected", 8, 51, 117, 298, 12, 0},
-		{"BUTTON", "Claude", "connected", idClaude, 312, 179, 44, 24, 0x10000 | 3},
-		{"BUTTON", "Codex", "connected", idCodex, 312, 231, 44, 24, 0x10000 | 3},
-		{"BUTTON", "Grok", "connected", idGrok, 312, 283, 44, 24, 0x10000 | 3},
-		{"BUTTON", "Open Claude", "connected", idOpenClaude, 45, 175, 32, 32, 0x10000},
-		{"BUTTON", "Open Codex", "connected", idOpenCodex, 45, 227, 32, 32, 0x10000},
-		{"BUTTON", "Open Grok", "connected", idOpenGrok, 45, 279, 32, 32, 0x10000},
-		{"BUTTON", "Antigravity", "connected", idAntigravity, 312, 335, 44, 24, 0x10000 | 3},
-		{"BUTTON", "Open Antigravity", "connected", idOpenAntigravity, 45, 331, 32, 32, 0x10000},
-		{"BUTTON", "WorkBuddy", "connected", idWorkBuddy, 312, 387, 44, 24, 0x10000 | 3},
-		{"BUTTON", "Open WorkBuddy", "connected", idOpenWorkBuddy, 45, 383, 32, 32, 0x10000},
+		{"STATIC", "", "connected", 7, 32, 65, 216, 26, 0},
+		{"BUTTON", "&Disconnect", "connected", idDisconnect, 282, 64, 86, 30, 0x10000},
+		{"STATIC", "", "connected", 8, 32, 99, 336, 36, 0},
+		{"BUTTON", "Claude", "connected", idClaude, 324, 179, 44, 24, 0x10000 | 3},
+		{"BUTTON", "Codex", "connected", idCodex, 324, 231, 44, 24, 0x10000 | 3},
+		{"BUTTON", "Grok", "connected", idGrok, 324, 283, 44, 24, 0x10000 | 3},
+		{"BUTTON", "Open Claude", "connected", idOpenClaude, 32, 175, 32, 32, 0x10000},
+		{"BUTTON", "Open Codex", "connected", idOpenCodex, 32, 227, 32, 32, 0x10000},
+		{"BUTTON", "Open Grok", "connected", idOpenGrok, 32, 279, 32, 32, 0x10000},
+		{"BUTTON", "Antigravity", "connected", idAntigravity, 324, 335, 44, 24, 0x10000 | 3},
+		{"BUTTON", "Open Antigravity", "connected", idOpenAntigravity, 32, 331, 32, 32, 0x10000},
+		{"BUTTON", "WorkBuddy", "connected", idWorkBuddy, 324, 387, 44, 24, 0x10000 | 3},
+		{"BUTTON", "Open WorkBuddy", "connected", idOpenWorkBuddy, 32, 383, 32, 32, 0x10000},
 		{"STATIC", "Settings", "settings", 9, 32, 60, 260, 32, 0},
 		{"BUTTON", "&Start at login", "settings", idStartup, 32, 100, 336, 88, 0x10000 | 3},
-		{"STATIC", "Start Bifröst when you sign in to your computer.", "settings", 10, 48, 138, 268, 34, 0x100},
+		{"STATIC", "Start Bifröst when you sign in to your computer.", "settings", 10, 32, 138, 268, 34, 0x100},
 		{"BUTTON", "&Close to system tray", "settings", idTray, 32, 200, 336, 88, 0x10000 | 3},
-		{"STATIC", "Keep bridges running when the window is closed.", "settings", 11, 48, 238, 268, 34, 0x100},
+		{"STATIC", "Keep bridges running when the window is closed.", "settings", 11, 32, 238, 268, 34, 0x100},
 		{"STATIC", "", "all", 12, 32, 373, 336, 42, 0},
 		{"BUTTON", "&Done", "settings", idDone, 32, 326, 336, 38, 0x10000},
 		{"BUTTON", "&Quit Bifröst", "settings", idQuit, 144, 372, 112, 24, 0x10000},
@@ -311,13 +333,14 @@ func (w *Window) build() error {
 func (w *Window) fonts() {
 	w.surface = nil
 	w.staticSurface = nil
-	old := []uintptr{w.font, w.heading, w.small, w.tiny, w.bold, w.codeFont, w.inputFont, w.symbolFont, w.badgeFont, w.valueFont, w.footerFont, w.smallBold, w.tinyBold}
+	old := []uintptr{w.font, w.heading, w.figure, w.small, w.tiny, w.bold, w.codeFont, w.inputFont, w.symbolFont, w.badgeFont, w.valueFont, w.footerFont, w.smallBold, w.tinyBold}
 	makeFont := func(size, weight int, name string) uintptr {
 		f, _, _ := gdi.NewProc("CreateFontW").Call(uintptr(int64(-size*w.dpi/96)), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(wide(name))))
 		return f
 	}
 	w.font = makeFont(14, 400, "Segoe UI")
-	w.heading = makeFont(20, 700, "Segoe UI")
+	w.heading = makeFont(19, 600, "Segoe UI")
+	w.figure = makeFont(26, 600, "Segoe UI")
 	w.small = makeFont(12, 400, "Segoe UI")
 	w.tiny = makeFont(11, 400, "Segoe UI")
 	w.bold = makeFont(14, 600, "Segoe UI")
@@ -351,7 +374,8 @@ func (w *Window) fonts() {
 func (w *Window) addTray() error {
 	n := notifyIcon{HWnd: w.Handle, ID: 1, Flags: 7, Message: trayMessage, Icon: w.smallIcon}
 	n.Size = uint32(unsafe.Sizeof(n))
-	copy(n.Tip[:], syscall.StringToUTF16("Bifröst"))
+	w.trayTip = "Bifröst"
+	copy(n.Tip[:], syscall.StringToUTF16(w.trayTip))
 	ok, _, err := shell.NewProc("Shell_NotifyIconW").Call(0, uintptr(unsafe.Pointer(&n)))
 	w.tray = ok != 0
 	if !w.tray {
@@ -494,6 +518,12 @@ func (w *Window) render() {
 	w.layout()
 	for _, c := range w.controls {
 		show := c.view == "all" || c.view == w.view || (c.view == "sign-in" && (w.view == "idle" || w.view == "token"))
+		if c.id == idMore {
+			show = w.view != "starting" && w.view != "device" && w.view != "quitting" && w.view != "bridge-error"
+		}
+		if c.id == idCancelWait {
+			show = w.waitingToQuit
+		}
 		if c.id == 8 {
 			_, _, show = w.usage()
 			show = show && w.view == "connected"
@@ -504,7 +534,7 @@ func (w *Window) render() {
 		if c.id == 12 {
 			// An empty STATIC still paints its background. On the connected
 			// page status belongs to the affected provider row, never a header.
-			show = w.view != "connected" && w.view != "starting" && (w.notice != "" || text(w.status["error"]) != "" || w.view == "bridge-error" || w.view == "settings" || w.view == "device")
+			show = w.view != "insights" && w.view != "connected" && w.view != "starting" && (w.notice != "" || text(w.status["error"]) != "" || w.view == "bridge-error" || w.view == "settings" || w.view == "device")
 		}
 		visible := uintptr(0)
 		if show {
@@ -582,6 +612,20 @@ func (w *Window) render() {
 	} else if notice == "" && w.view == "device" {
 		notice = "Waiting for authorization..."
 	}
+	if w.waitingToQuit {
+		w.setText(idCancelWait, fmt.Sprintf("Waiting for %d · Cancel quit", metric(object(w.status["inFlight"])["total"])))
+	}
+	if w.view == "insights" {
+		today, week := "Today", "7 days"
+		if w.weekly {
+			week += " (selected)"
+		} else {
+			today += " (selected)"
+		}
+		w.setText(idPeriod, today)
+		w.setText(idWeek, week)
+		w.setText(idDetails, "Details. "+w.liveDetails())
+	}
 	w.setText(12, notice)
 	w.applyTheme()
 	w.syncAnimation()
@@ -590,6 +634,10 @@ func (w *Window) render() {
 func text(v any) string           { s, _ := v.(string); return s }
 func object(v any) map[string]any { m, _ := v.(map[string]any); return m }
 func (w *Window) accept(e event) {
+	if e.path == "/api/updates/check" {
+		w.updateResult(e)
+		return
+	}
 	if e.path == "/api/appearance" {
 		w.appearancePending = false
 		if e.err != nil {
@@ -603,11 +651,18 @@ func (w *Window) accept(e event) {
 		if e.revision != w.stateRevision {
 			return
 		}
-		if e.err == nil && reflect.DeepEqual(w.status, e.value) && reflect.DeepEqual(w.settings, e.settings) {
+		if !w.statusStale && e.err == nil && reflect.DeepEqual(w.status, e.value) && reflect.DeepEqual(w.settings, e.settings) {
 			return
 		}
+		w.statusStale = e.err != nil && e.value == nil
 		if e.value != nil {
 			w.status = e.value
+			if w.status["connected"] != true {
+				if len(w.history) > 0 && w.history[0].view == "connected" {
+					w.history = nil
+				}
+				w.creditNoticeSeen = false
+			}
 			w.receiveModelReport()
 			w.captureAboutMetadata(e.value)
 			w.view = dashboardViewForStatus(w.view, w.status)
@@ -634,8 +689,23 @@ func (w *Window) accept(e event) {
 			w.noticeUntil = time.Now().Add(6 * time.Second)
 		}
 		if e.path == "/api/token-login" {
-			w.tokenInvalid = true
-			w.focus = w.control(idToken)
+			w.tokenInvalid = false
+			w.focus = w.control(idLogin)
+		}
+		if e.path == "/api/poll" {
+			w.endDevice("Could not verify the code. Connect again.")
+			return
+		}
+		if e.path == "/api/disconnect" || strings.HasPrefix(e.path, "/api/toggle-") {
+			w.Show()
+			if e.path == "/api/disconnect" {
+				if w.prompt("Disconnect failed", e.err.Error(), 0x35) == 4 {
+					w.command(idDisconnect)
+					return
+				}
+			} else {
+				w.prompt("Bridge change failed", e.err.Error(), 0x30)
+			}
 		}
 		w.render()
 		w.restoreFocus()
@@ -683,8 +753,12 @@ func (w *Window) accept(e event) {
 			if reason == "slow_down" {
 				w.interval += 5 * time.Second
 			} else if reason != "authorization_pending" && reason != "" {
-				w.device = ""
-				w.notice = "GitHub authorization: " + reason
+				message := "Code expired. Connect again to get a new code."
+				if reason == "access_denied" {
+					message = "Access denied. Connect again to retry."
+				}
+				w.endDevice(message)
+				return
 			}
 			w.nextPoll = time.Now().Add(w.interval)
 		} else {
@@ -693,8 +767,14 @@ func (w *Window) accept(e event) {
 				w.notice = "GitHub couldn't verify this token right now. Try again in a moment."
 			}
 			if e.path == "/api/token-login" {
-				w.tokenInvalid = true
-				w.focus = w.control(idToken)
+				w.tokenInvalid = text(e.value["reason"]) == "invalid_token"
+				w.focus = w.control(idLogin)
+				if w.tokenInvalid {
+					w.focus = w.control(idToken)
+				}
+			} else {
+				w.endDevice(w.notice)
+				return
 			}
 		}
 	case "/api/settings":
@@ -749,7 +829,16 @@ func (w *Window) restoreFocus() {
 func (w *Window) command(id int) {
 	for _, row := range dashboardBridges {
 		if id == row.id {
-			w.post(row.Toggle(), map[string]any{})
+			count := metric(object(w.status["inFlight"])[row.ID])
+			enabled := w.status[row.Enabled()] == true
+			if enabled && !w.confirmInterruption(count) {
+				w.render()
+				return
+			}
+			if !enabled {
+				count = 0
+			}
+			w.post(row.Toggle(), map[string]any{"interruptCount": count})
 			return
 		}
 		if id == row.openID {
@@ -775,15 +864,25 @@ func (w *Window) command(id int) {
 		if token := w.tokenValue(); token != "" && !w.busy {
 			w.post("/api/token-login", map[string]any{"token": token})
 		}
-	case idDone:
-		w.device = ""
-		w.view = "idle"
-		if w.status["connected"] == true {
-			w.view = "connected"
-		}
-		w.notice = ""
+	case idMore:
+		w.trayMenu()
+	case idCancelWait:
+		w.app.CancelQuit()
+		w.waitingToQuit = false
 		w.render()
-		proc("SetFocus", w.control(idSettings))
+	case idCancelDevice:
+		w.back()
+	case idInsights:
+		if w.trayConnected() {
+			w.enterPage("insights", idPeriod)
+		}
+	case idPeriod, idWeek:
+		w.weekly = id == idWeek
+		w.render()
+	case idDetails:
+		w.showBreakdown()
+	case idInsightsDone, idDone:
+		w.back()
 	case idCopy:
 		if err := copyClipboard(w.Handle, w.code); err != nil {
 			w.notice = err.Error()
@@ -798,12 +897,13 @@ func (w *Window) command(id int) {
 			w.render()
 		}
 	case idDisconnect:
-		w.post("/api/disconnect", map[string]any{})
+		count := metric(object(w.status["inFlight"])["total"])
+		if !w.confirmInterruption(count) {
+			return
+		}
+		w.post("/api/disconnect", map[string]any{"interruptCount": count})
 	case idSettings:
-		w.view = "settings"
-		w.notice = ""
-		w.render()
-		proc("SetFocus", w.control(idStartup))
+		w.enterPage("settings", idStartup)
 	case idStartup, idTray:
 		key := "startAtLogin"
 		if id == idTray {
@@ -813,6 +913,12 @@ func (w *Window) command(id int) {
 		w.post("/api/settings", map[string]any{key: checked})
 	case idRefreshModels:
 		if !w.checkingModels() {
+			if w.status["codexEnabled"] == true && !w.creditNoticeSeen {
+				if w.prompt("Refresh models?", "Checking new, changed or previously unavailable Codex models may use Copilot credits. Continue?", 0x124) != 6 {
+					return
+				}
+				w.creditNoticeSeen = true
+			}
 			w.post("/api/models/refresh", map[string]any{})
 		}
 	case idTheme:
@@ -824,7 +930,7 @@ func (w *Window) command(id int) {
 			w.render()
 		}
 	case idQuit:
-		w.quit()
+		w.requestQuit()
 	}
 }
 func copyClipboard(hwnd uintptr, text string) error {
@@ -1011,7 +1117,7 @@ func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		if w.app.Settings().CloseToTray && w.tray {
 			proc("ShowWindow", hwnd, 0)
 		} else {
-			w.quit()
+			w.requestQuit()
 		}
 		return 0
 	case 0x113:
@@ -1025,7 +1131,7 @@ func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			wasAnimating := w.animation
 			w.syncAnimation()
 			if wasAnimating {
-				w.phase += 0.05
+				w.phase += float64(w.tickMS) / 1000
 				w.surface = nil
 				if w.visualMoving() || !w.animation {
 					w.layout()
@@ -1041,7 +1147,7 @@ func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 					if w.view == "connected" {
 						for i := 0; i < len(dashboardBridges); i++ {
 							y := int(dashboardPanelTop(i, usage))
-							r := rect{int32(80 * w.dpi / 96), int32((y + 22) * w.dpi / 96), int32(115 * w.dpi / 96), int32((y + 45) * w.dpi / 96)}
+							r := rect{int32(140 * w.dpi / 96), int32((y + 12) * w.dpi / 96), int32(316 * w.dpi / 96), int32((y + 40) * w.dpi / 96)}
 							proc("InvalidateRect", hwnd, uintptr(unsafe.Pointer(&r)), 0)
 						}
 					} else if w.view == "device" {
@@ -1053,6 +1159,11 @@ func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			return 0
 		}
 		if w.view != "quitting" {
+			if w.waitingToQuit && !w.quitPrompt && w.app.PrepareQuit(true) == 0 {
+				w.waitingToQuit = false
+				w.quit()
+				return 0
+			}
 			if !w.noticeUntil.IsZero() && time.Now().After(w.noticeUntil) {
 				w.launchErrorID = 0
 				w.launchRestartID = 0
@@ -1063,9 +1174,7 @@ func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			w.refresh()
 			if w.device != "" && !w.busy && time.Now().After(w.nextPoll) {
 				if time.Now().After(w.deviceExpiry) {
-					w.device = ""
-					w.notice = "GitHub authorization expired. Connect again."
-					w.render()
+					w.endDevice("Code expired. Connect again to get a new code.")
 				} else {
 					w.post("/api/poll", map[string]any{"device_code": w.device})
 				}
@@ -1150,7 +1259,7 @@ func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		proc("KillTimer", hwnd, 2)
 		proc("KillTimer", hwnd, 3)
 		w.removeTray()
-		for _, f := range []uintptr{w.font, w.heading, w.small, w.tiny, w.bold, w.codeFont, w.inputFont, w.symbolFont, w.badgeFont, w.valueFont, w.footerFont, w.smallBold, w.tinyBold} {
+		for _, f := range []uintptr{w.font, w.heading, w.figure, w.small, w.tiny, w.bold, w.codeFont, w.inputFont, w.symbolFont, w.badgeFont, w.valueFont, w.footerFont, w.smallBold, w.tinyBold} {
 			if f != 0 {
 				gdi.NewProc("DeleteObject").Call(f)
 			}
@@ -1227,8 +1336,7 @@ func Run(app *bridge.App, hidden bool) error {
 		if result == 0 {
 			break
 		}
-		if msg.Message == 0x100 && msg.WParam == 0x1b && (w.view == "settings" || w.view == "token" || w.view == "device") {
-			w.command(idDone)
+		if msg.Message == 0x100 && w.shortcut(msg.WParam) {
 			continue
 		}
 		if keyboardNavigationMessage(msg.Message, msg.WParam) {

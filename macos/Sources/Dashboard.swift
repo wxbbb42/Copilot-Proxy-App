@@ -39,7 +39,7 @@ extension AppDelegate {
         button.font = .systemFont(ofSize: 14)
         if key.hasSuffix("Launch") || ["connect","login","disconnect"].contains(key) {
             button.wantsLayer = true
-            button.layer?.shadowColor = NativeColors.current.accent.cgColor
+            button.layer?.shadowColor = key.hasSuffix("Launch") ? NativeColors.launcherGlow.cgColor : NativeColors.current.accent.cgColor
             button.layer?.shadowOffset = .zero
             button.layer?.shadowRadius = 10
             button.layer?.shadowOpacity = 0
@@ -105,8 +105,14 @@ extension AppDelegate {
         }
         window.center()
         let title = NativeLabel(labelWithString: "Bifröst")
-        title.font = .systemFont(ofSize: 20, weight: .bold)
-        add(title,key:"title",group:"all",y:22.5,height:23,x:62,width:75.546875)
+        title.font = .systemFont(ofSize: 19, weight: .semibold)
+        add(title,key:"title",group:"all",y:22.5,height:24,x:61,width:75.546875)
+        button("More actions",key:"more",group:"all",y:19,action:#selector(moreActions(_:)),x:222,width:32,height:32)
+        button("Usage insights",key:"insights",group:"connected",y:19,action:#selector(insightsView),x:260,width:32,height:32)
+        button("Today",key:"period",group:"insights",y:62,action:#selector(todayView),x:222,width:69,height:32)
+        button("7 days",key:"week",group:"insights",y:62,action:#selector(weekView),x:294,width:74,height:32)
+        button("Details",key:"details",group:"insights",y:393,action:#selector(showBreakdown),x:32,width:162,height:36)
+        button("Back",key:"insightsDone",group:"insights",y:393,action:#selector(done),x:206,width:162,height:36)
         button("Refresh models",key:"modelRefresh",group:"connected",y:19,action:#selector(refreshModels),x:298,width:32,height:32)
         button("Toggle light/dark mode",key:"theme",group:"all",y:19,action:#selector(toggleTheme),x:336,width:32,height:32)
         label("Starting Bifröst…",key:"startingTitle",group:"starting",y:215,height:20,size:14)
@@ -141,24 +147,28 @@ extension AppDelegate {
         code.centered = true
         add(code,key:"code",group:"device",y:229,height:38,x:53,width:294)
         button("Copy",key:"copy",group:"device",y:277,action:#selector(copyCode),x:165.4375,width:69.109375,height:23)
-        label("",key:"account",group:"connected",y:81.5,height:16,x:78,width:140,size:13)
-        button("Disconnect",key:"disconnect",group:"connected",y:75,action:#selector(disconnect),x:252.375,width:96.625,height:29)
-        label("AI credits this cycle",key:"usageLabel",group:"connected",y:117,height:14,x:51,width:170,size:11)
-        label("",key:"usageValue",group:"connected",y:117,height:14,x:220,width:129,size:11)
+        button("Cancel",key:"cancelDevice",group:"device",y:393,action:#selector(done),x:144,width:112,height:32)
+        for key in ["insightsDone","cancelDevice"] { (controls[key] as? NSButton)?.keyEquivalent = "\u{1b}" }
+        button("Cancel pending quit",key:"cancelWait",group:"all",y:428,action:#selector(cancelWait),x:32,width:336,height:25)
+        label("",key:"account",group:"connected",y:70,height:18,x:56,width:194,size:13)
+        button("Disconnect",key:"disconnect",group:"connected",y:64,action:#selector(disconnect),x:282,width:86,height:30)
+        label("AI credits used",key:"usageLabel",group:"connected",y:112,height:18,x:270,width:98,size:12)
+        (controls["usageLabel"] as? NativeLabel)?.alignment = .right
+        label("",key:"usageValue",group:"connected",y:99,height:36,x:32,width:236,size:26)
         (controls["usageValue"] as? NativeLabel)?.alignment = .right
         for (index, provider) in Provider.all.enumerated() {
             let y = CGFloat(165 + index * 52)
             checkbox(provider.name, key: provider.id, group: "connected", y: y, height: 52,
                      action: provider.actions.toggle)
             button("Open \(provider.name)", key: provider.id + "Launch", group: "connected",
-                   y: y + 10, action: provider.actions.open, x: 45, width: 32, height: 32)
+                   y: y + 10, action: provider.actions.open, x: 32, width: 32, height: 32)
         }
-        label("Settings", key: "settingsTitle", group: "settings", y: 60, height: 32, width: 260, size: 18)
-        (controls["settingsTitle"] as? NativeLabel)?.font = .systemFont(ofSize: 18, weight: .bold)
+        label("Settings", key: "settingsTitle", group: "settings", y: 60, height: 32, width: 260, size: 21)
+        (controls["settingsTitle"] as? NativeLabel)?.font = .systemFont(ofSize: 21, weight: .semibold)
         checkbox("Start at login", key: "startup", group: "settings", y: 100, height: 88, action: #selector(saveStartup))
-        label("Start Bifröst when you sign in to your computer.", key: "startupHelp", group: "settings", y: 138, height: 34, x: 48, width: 268, size: 12)
+        label("Start Bifröst when you sign in to your computer.", key: "startupHelp", group: "settings", y: 138, height: 34, x: 32, width: 268, size: 12)
         checkbox("Close to system tray", key: "tray", group: "settings", y: 200, height: 88, action: #selector(saveTray))
-        label("Keep bridges running when the window is closed.", key: "trayHelp", group: "settings", y: 238, height: 34, x: 48, width: 268, size: 12)
+        label("Keep bridges running when the window is closed.", key: "trayHelp", group: "settings", y: 238, height: 34, x: 32, width: 268, size: 12)
         label("", key: "notice", group: "all", y: 300, height: 42, size: 12)
         button("Done", key: "done", group: "settings", y: 326, action:#selector(done),width:336,height:38)
         (controls["done"] as? NSButton)?.keyEquivalent = "\u{1b}"
@@ -239,9 +249,9 @@ extension AppDelegate {
         switch currentView {
         case "starting": noticeFrame=NSRect(x:32,y:278,width:336,height:60)
         case "bridge-error": noticeFrame=NSRect(x:32,y:160,width:336,height:90)
-        case "connected": noticeFrame = .zero
+        case "connected", "insights": noticeFrame = lastRefreshFailure != nil && !waitingToQuit ? NSRect(x:32,y:431,width:336,height:22) : .zero
         case "settings": noticeFrame=NSRect(x:32,y:292,width:336,height:26)
-        case "token": noticeFrame=tokenErrorHeight>0 ? NSRect(x:92,y:390-tokenShift,width:236,height:tokenErrorHeight-20):NSRect(x:60,y:374,width:280,height:54)
+        case "token": noticeFrame=tokenErrorHeight>0 ? NSRect(x:92,y:390-tokenShift,width:236,height:tokenErrorHeight-20):NSRect(x:60,y:390,width:280,height:54)
         case "device": noticeFrame=NSRect(x:54,y:352,width:314,height:16)
         default: noticeFrame=NSRect(x:32,y:360,width:336,height:70)
         }
@@ -253,15 +263,35 @@ extension AppDelegate {
             for view in views {
                 view.isHidden = !visible
                 if let button=view as? NSButton,view !== controls["quit"],view !== controls["done"] {button.isEnabled = !busy && startupState == .ready && !terminating}
-                if let button = view as? NativeButton, button.wantsLayer {button.layer?.shadowColor = colors.accent.cgColor}
+                if let button = view as? NativeButton, button.wantsLayer {button.layer?.shadowColor = button.launcherArtworkName == nil ? colors.accent.cgColor : NativeColors.launcherGlow.cgColor}
                 if let field = view as? NativeLabel {field.textColor = view === controls["title"] ? colors.text : colors.muted}
                 view.needsDisplay = true
             }
         }
+        controls["cancelWait"]?.isHidden = !waitingToQuit
+        controls["more"]?.frame.origin.x = currentView=="connected" ? 222 : 298
+        controls["more"]?.isHidden = !["connected","idle","token","insights","settings"].contains(currentView)
+        let pending = inFlight["total"] ?? 0
+        (controls["cancelWait"] as? NSButton)?.title = "Waiting for \(pending) · Cancel quit"
+        for key in ["week","period"] {
+            let selected = weekly == (key=="week")
+            let period = controls[key] as? NSButton
+            let name = key=="week" ? "Last 7 days":"Today"
+            period?.setAccessibilityLabel(name + (selected ? ", selected":""))
+            period?.setAccessibilityValue(selected)
+            period?.needsDisplay=true
+        }
+        let summary = report["Summary"] as? String ?? ""
+        let accessibleReport = ([storageWarning] + (activity["details"] as? [String] ?? []) + [summary]).filter { !$0.isEmpty }.joined(separator: "\n")
+        (controls["details"] as? NSButton)?.setAccessibilityHelp(accessibleReport)
+        (controls["details"] as? NSButton)?.setAccessibilityValue(accessibleReport)
+        (controls["details"] as? NSButton)?.toolTip="View live requests and usage details"
+        (controls["modelRefresh"] as? NSButton)?.setAccessibilityHelp("Model checks can use Copilot credits.")
+        (controls["insights"] as? NSButton)?.toolTip = (["Usage insights"] + (activity["details"] as? [String] ?? [])).joined(separator:"\n")
         if let refresh = controls["modelRefresh"] as? NativeButton {
             let label = checkingModels ? "Checking models…" : "Refresh models"
             refresh.isEnabled = !busy && !checkingModels && !terminating
-            refresh.toolTip = label
+            refresh.toolTip = checkingModels ? label : "Refresh models · Codex checks may use credits"
             refresh.setAccessibilityLabel(label)
             refresh.needsDisplay = true
         }
@@ -275,6 +305,8 @@ extension AppDelegate {
         for provider in Provider.all {
             let key = provider.id, field = provider.enabled
             (controls[key] as? NativeButton)?.confirmState(status[field] as? Bool == true,animated:!changedView)
+            let details = (activity["details"] as? [String] ?? []).filter { $0.hasPrefix(provider.name+" ") }
+            controls[key]?.toolTip = details.isEmpty ? provider.name : details.joined(separator:"\n")
             updateProviderAccessibility(key,announce:!changedView && currentView=="connected")
         }
         for provider in Provider.all {
@@ -289,7 +321,7 @@ extension AppDelegate {
             (controls[key] as? NSButton)?.state = settings[field] as? Bool == true ? .on : .off
         }
         setLabel("account", "@\(status["username"] as? String ?? "")")
-        (controls["account"] as? NativeLabel)?.textColor = colors.badgeText
+        (controls["account"] as? NativeLabel)?.textColor = colors.text
         (controls["settingsTitle"] as? NativeLabel)?.textColor = colors.text
         for key in ["usageLabel", "usageValue"] { controls[key]?.isHidden = currentView != "connected" || usageValues == nil }
         if let (used, total) = usageValues {
@@ -300,9 +332,13 @@ extension AppDelegate {
             let usedText = formatter.string(from: NSNumber(value: Double(used))) ?? "\(used)"
             let totalText = formatter.string(from: NSNumber(value: Double(total))) ?? "\(total)"
             setLabel("usageValue", "\(usedText) / \(totalText)")
-            let paragraph=NSMutableParagraphStyle();paragraph.alignment = .right
-            let value=NSMutableAttributedString(string:usedText,attributes:[.font:NSFont.monospacedDigitSystemFont(ofSize:11,weight:.semibold),.foregroundColor:colors.text,.paragraphStyle:paragraph])
-            value.append(NSAttributedString(string:" / \(totalText)",attributes:[.font:NSFont.monospacedDigitSystemFont(ofSize:11,weight:.regular),.foregroundColor:colors.muted,.paragraphStyle:paragraph]))
+            let suffix = " / " + totalText
+            let secondary = NSFont.monospacedDigitSystemFont(ofSize:13, weight:.regular)
+            let width = (suffix as NSString).size(withAttributes:[.font: secondary]).width
+            let size = min(27, max(13,(234-width)/max(1,CGFloat(usedText.count)*0.64)))
+            let value = NSMutableAttributedString(string:usedText,attributes:[.font:NSFont.monospacedDigitSystemFont(ofSize:size,weight:.medium),.foregroundColor:colors.text,.kern:-0.5])
+            value.append(NSAttributedString(string:suffix,attributes:[.font:secondary,.foregroundColor:colors.muted]))
+            if value.size().width > 235 {value.addAttribute(.font,value: NSFont.systemFont(ofSize:12),range:NSRange(location:0,length:value.length))}
             (controls["usageValue"] as? NativeLabel)?.richText=value
         }
         var message = notice
@@ -310,6 +346,7 @@ extension AppDelegate {
         if message.isEmpty, currentView == "settings" { message = settings["error"] as? String ?? "" }
         if message.isEmpty, currentView == "settings" { message = "Changes are saved automatically." }
         if message.isEmpty, currentView == "device" { message = "Waiting for authorization..." }
+        if lastRefreshFailure != nil && ["connected","insights"].contains(currentView) {message="Status unavailable · retrying automatically"}
         setLabel("notice", message)
         if !message.isEmpty, !["Working...", "Settings saved.", "Code copied."].contains(message),
            message != launchMessages["antigravity_restart_required"],
@@ -322,17 +359,17 @@ extension AppDelegate {
         if !["idle", "token"].contains(currentView) { window.defaultButtonCell = nil }
         shellBackgroundView?.needsDisplay=true
         dashboardView?.needsDisplay=true
-        dither.active = startupState == .ready && !terminating && Provider.all.map(\.enabled).contains { status[$0] as? Bool == true }
+        dither.active = startupState == .ready && !terminating && lastRefreshFailure == nil && ((activity["count"] as? Int ?? 0) > 0 || providerLaunchStatus.values.contains(.opening))
         dither.spinner=currentView == "device"
         dither.portal = Prism.portal(currentView) && !terminating && !increaseContrastRequested
         dither.isHidden = !dither.portal && !["connected","device"].contains(currentView)
         dither.sync()
-        if changedView && ["connected","device"].contains(currentView) && !dither.frozen && window.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if changedView && NSApp.currentEvent?.type != .keyDown && ["connected","device"].contains(currentView) && !dither.frozen && window.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             for view in groups[currentView] ?? [] {
                 view.wantsLayer=true
                 let alpha=CABasicAnimation(keyPath:"opacity");alpha.fromValue=0;alpha.toValue=1
                 let slide=CABasicAnimation(keyPath:"transform.translation.y");slide.fromValue=8;slide.toValue=0
-                let animation=CAAnimationGroup();animation.animations=[alpha,slide];animation.duration=0.4
+                let animation=CAAnimationGroup();animation.animations=[alpha,slide];animation.duration=0.18
                 animation.timingFunction=CAMediaTimingFunction(controlPoints:0.25,0.1,0.25,1)
                 view.layer?.add(animation,forKey:"page-fade-in")
             }

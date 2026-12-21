@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 
 	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 )
@@ -62,21 +63,45 @@ func (a *App) disconnect() error {
 		return errors.New("Standalone gateways do not own the desktop account or client configuration")
 	}
 	state := a.snapshot()
-	var err error
-	if state.Codex {
-		err = errors.Join(err, a.restoreCodex())
+	// Track partial success so a retry only restores the remaining clients.
+	var failed []string
+	for _, step := range []struct {
+		id, name string
+		restore  func() error
+	}{
+		{"codex", "Codex", a.restoreCodex}, {"claude", "Claude", a.restoreClaude},
+		{"antigravity", "Antigravity", a.restoreAntigravity}, {"workbuddy", "WorkBuddy", a.restoreWorkBuddy},
+	} {
+		if !state.enabled(step.id) {
+			continue
+		}
+		if err := step.restore(); err != nil {
+			failed = append(failed, step.name)
+			continue
+		}
+		a.mu.Lock()
+		switch step.id {
+		case "codex":
+			a.state.Codex = false
+			a.resetImagesLocked()
+		case "claude":
+			a.state.Claude = false
+		case "antigravity":
+			a.state.Antigravity = false
+		case "workbuddy":
+			a.state.WorkBuddy = false
+		}
+		if step.id != "codex" {
+			a.resetServiceLocked(step.id)
+		}
+		a.mu.Unlock()
 	}
-	if state.Claude {
-		err = errors.Join(err, a.restoreClaude())
-	}
-	if state.Antigravity {
-		err = errors.Join(err, a.restoreAntigravity())
-	}
-	if state.WorkBuddy {
-		err = errors.Join(err, a.restoreWorkBuddy())
-	}
-	if err != nil {
-		return err
+	if len(failed) > 0 {
+		message := "Still connected. Could not restore " + strings.Join(failed, ", ") + ". Other restored bridges are paused. Retry Disconnect after checking the affected settings."
+		if err := a.saveSession(); err != nil {
+			message += " Could not save the new switch states."
+		}
+		return errors.New(message)
 	}
 	a.mu.Lock()
 	a.state = session{Method: state.Method}
@@ -85,6 +110,8 @@ func (a *App) disconnect() error {
 	a.rawModels = nil
 	a.usage = nil
 	a.lastEffort = nil
+	a.meter.Flush()
+	a.meter = nil
 	a.accountGeneration++
 	a.modelRefresh = refreshState{}
 	a.resetImagesLocked()

@@ -22,13 +22,13 @@ type dashboardColors struct {
 func dashboardTheme(dark bool) dashboardColors {
 	if dark {
 		return dashboardColors{
-			Base: 0x100e0d, Foreground: 0xfff7eb, Muted: 0xbfb3a5, Accent: 0xffd28b, Secondary: 0xe69b54, Danger: 0xff9486, Toggle: 0x312b26, ToggleBorder: 0x5b4a3b, On: 0xf5ba6d, Dot: 0xffd28b, DotGray: 0x766b61, BadgeText: 0xffd28b,
-			Card: visualColor{0x100e0d, .85}, Panel: visualColor{0x312b26, .85}, PanelBorder: visualColor{0x5b4a3b, .5}, Button: visualColor{0x312b26, .8}, ButtonBorder: visualColor{0x5b4a3b, .8}, ButtonHover: visualColor{0x5b4a3b, .8}, HoverBorder: visualColor{0xffd28b, .3}, Code: visualColor{0x191512, .8}, CodeBorder: visualColor{0x5b4a3b, .6}, Tile: visualColor{0x3e352e, .55}, TileBorder: visualColor{0x675848, .5}, Badge: visualColor{0xffd28b, .1}, BadgeBorder: visualColor{0xffd28b, .2}, OnShadow: visualColor{0xf5ba6d, .25}, DotShadow: visualColor{0xffd28b, .35},
+			Base: 0x101114, Foreground: 0xf4f5f7, Muted: 0xa2a6ae, Accent: 0xf3e2cb, Secondary: 0xd9c5ad, Danger: 0xff857d, Toggle: 0x292b31, ToggleBorder: 0x43464e, On: 0xe4e6ea, Dot: 0xf3e2cb, DotGray: 0x727781, BadgeText: 0xf3e2cb,
+			Card: visualColor{0x101114, .85}, Panel: visualColor{0x292b31, .85}, PanelBorder: visualColor{0x43464e, .5}, Button: visualColor{0x292b31, .8}, ButtonBorder: visualColor{0x43464e, .8}, ButtonHover: visualColor{0x43464e, .8}, HoverBorder: visualColor{0xf3e2cb, .3}, Code: visualColor{0x1a1c21, .8}, CodeBorder: visualColor{0x43464e, .6}, Tile: visualColor{0x22242a, .55}, TileBorder: visualColor{0x4a4d55, .5}, Badge: visualColor{0xf3e2cb, .1}, BadgeBorder: visualColor{0xf3e2cb, .2}, OnShadow: visualColor{0xe4e6ea, .25}, DotShadow: visualColor{0xf3e2cb, .35},
 		}
 	}
 	return dashboardColors{
-		Base: 0xfaf6ef, Foreground: 0x2a1c14, Muted: 0x706052, Accent: 0x884914, Secondary: 0x9e5720, Danger: 0xb13527, Toggle: 0xe2d9cc, ToggleBorder: 0xa99b8c, On: 0x995312, Dot: 0xab621b, DotGray: 0xa99b8c, BadgeText: 0x814410,
-		Card: visualColor{0xffffff, .9}, Panel: visualColor{0xf6ecdc, .6}, PanelBorder: visualColor{0x906137, .12}, Button: visualColor{0xffffff, .9}, ButtonBorder: visualColor{0x906137, .25}, ButtonHover: visualColor{0xf6ecdc, .9}, HoverBorder: visualColor{0xa86220, .5}, Code: visualColor{0xf6ecdc, .8}, CodeBorder: visualColor{0x906137, .15}, Tile: visualColor{0xffffff, .9}, TileBorder: visualColor{0x906137, .15}, Badge: visualColor{0xa86220, .1}, BadgeBorder: visualColor{0xa86220, .25}, OnShadow: visualColor{0x995312, .3}, DotShadow: visualColor{0xab621b, .4},
+		Base: 0xf9fafb, Foreground: 0x141619, Muted: 0x5f6570, Accent: 0x343c48, Secondary: 0x505866, Danger: 0xb52b2a, Toggle: 0xd7dbe0, ToggleBorder: 0x898f99, On: 0x282d35, Dot: 0x343c48, DotGray: 0x898f99, BadgeText: 0x343c48,
+		Card: visualColor{0xffffff, .9}, Panel: visualColor{0xe8ebef, .6}, PanelBorder: visualColor{0x606775, .12}, Button: visualColor{0xffffff, .9}, ButtonBorder: visualColor{0x606775, .25}, ButtonHover: visualColor{0xe8ebef, .9}, HoverBorder: visualColor{0x555f70, .5}, Code: visualColor{0xe8ebef, .8}, CodeBorder: visualColor{0x606775, .15}, Tile: visualColor{0xffffff, .9}, TileBorder: visualColor{0x606775, .15}, Badge: visualColor{0x555f70, .1}, BadgeBorder: visualColor{0x555f70, .25}, OnShadow: visualColor{0x282d35, .3}, DotShadow: visualColor{0x343c48, .4},
 	}
 }
 func visualMix(a, b uint32, t float64) uint32 {

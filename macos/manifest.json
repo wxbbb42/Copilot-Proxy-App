@@ -9,7 +9,9 @@
     "macos/Sources/Dashboard.swift",
     "macos/Sources/BridgeActions.swift",
     "macos/Sources/Providers.swift",
-    "macos/Sources/Prism.swift"
+    "macos/Sources/Prism.swift",
+    "macos/Sources/Insights.swift",
+    "macos/Sources/Interaction.swift"
   ],
   "resources": [
     "github.png",

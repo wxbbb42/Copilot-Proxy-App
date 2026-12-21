@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wxbbb42/Copilot-Proxy-App/internal/activity"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/protocol/responses"
 	codexmodel "github.com/wxbbb42/Copilot-Proxy-App/internal/providers/codex"
@@ -109,12 +110,22 @@ func (a *App) codex(w http.ResponseWriter, r *http.Request) {
 			if compacted != nil {
 				body = compacted
 				a.recordImageStats(epoch, stats)
+				activity.Saved(r.Context(), stats.InputBytes-stats.OutputBytes)
 				log.Printf("Codex image history compaction: images %d -> %d, bytes %d -> %d, compressed %d", stats.ImagesBefore, stats.ImagesKept, stats.InputBytes, stats.OutputBytes, stats.ImagesCompressed)
 			}
 		}
 		if epoch.Err() != nil {
 			respond(w, 409, object{"error": "Codex session changed"})
 			return
+		}
+		if validResponsesRequest {
+			id := str(requestBody["model"])
+			a.models.mu.Lock()
+			_, known := a.models.latest[id]
+			a.models.mu.Unlock()
+			if known {
+				activity.Model(r.Context(), id)
+			}
 		}
 		response, err := a.copilotWithRetry(r.Context(), r.Method, path, body, &authRetried)
 		if err != nil {

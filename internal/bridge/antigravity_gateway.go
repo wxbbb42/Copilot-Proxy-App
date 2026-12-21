@@ -375,7 +375,7 @@ func (a *App) antigravityGateway(w http.ResponseWriter, r *http.Request) {
 			fail(401, errors.New("session changed"))
 			return
 		}
-		response, e := a.request(ctx, "POST", "https://api.githubcopilot.com"+route.Endpoint, upstreamBody, grokRequestHeaders(bearer, payload, "/v1/chat/completions"))
+		response, e := a.request(activityContext(ctx, str(route.Model["id"])), "POST", "https://api.githubcopilot.com"+route.Endpoint, upstreamBody, grokRequestHeaders(bearer, payload, "/v1/chat/completions"))
 		if e != nil {
 			fail(502, e)
 			return

@@ -42,29 +42,28 @@ final class DecorationView: NSView {
         guard let owner else{return}
         let c=NativeColors.current
         if kind=="connected" {
-            let panel = owner.panelFill(c)
-            let border = owner.panelBorder(c)
-            rounded(NSRect(x:32,y:60,width:336,height:93),radius:12,fill:panel,border:border)
-            let account = owner.status["username"] as? String ?? ""
-            let width=min(180,("@\(account)" as NSString).size(withAttributes:[.font:NSFont.systemFont(ofSize:13)]).width+40)
-            rounded(NSRect(x:51,y:76.5,width:width,height:26),radius:13,fill:c.badge,border:c.badgeBorder)
-            owner.drawArtwork("github",in:NSRect(x:56,y:81.5,width:16,height:16),tint:c.badgeText)
-            if let (used, total) = owner.usageValues {
-                rounded(NSRect(x:51,y:136,width:298,height:5),radius:3,fill:c.track,border:c.track)
-                if used > 0 {
-                    let track = NSBezierPath(roundedRect: NSRect(x:51,y:136,width:max(3,min(1,used/total)*298),height:5),
-                                             xRadius: 3, yRadius: 3)
-                    NSGradient(starting: c.accent, ending: c.secondary)!.draw(in: track, angle: 0)
+            owner.drawArtwork("github",in:NSRect(x:32,y:70,width:16,height:16),tint:c.text)
+            if let (used,total) = owner.usageValues {
+                // A calibrated scale keeps small nonzero usage visible.
+                let fraction = min(1,max(0,used / total))
+                for i in 0..<56 {
+                    let height: CGFloat = i % 5 == 0 ? 11 : 8
+                    let bar = NSRect(x:32+CGFloat(i)*6,y:150-height,width:3,height:height)
+                    (CGFloat(i) < fraction * 56 ? c.accent : c.track).setFill()
+                    NSBezierPath(roundedRect:bar,xRadius:1,yRadius:1).fill()
                 }
+            } else {
+                nativeText("Credit usage unavailable",in:NSRect(x:32,y:111,width:336,height:20),font:.systemFont(ofSize:13),color:c.muted)
             }
-            rounded(NSRect(x:32,y:165,width:336,height:260),radius:12,fill:panel,border:border)
-            let divider = owner.rowDivider(c)
-            divider.setStroke()
-            for y in [217,269,321,373] as [CGFloat] {
-                let path=NSBezierPath();path.move(to:NSPoint(x:33,y:y));path.line(to:NSPoint(x:367,y:y));path.lineWidth=1;path.stroke()
+            owner.panelBorder(c).setFill()
+            for y in [217,269,321,373] {
+                NSRect(x:76,y:y,width:292,height:1).fill()
+            }
+            if owner.increaseContrastRequested {
+                rounded(NSRect(x:32,y:165,width:336,height:260),radius:8,fill:.clear,border:c.text)
             }
         } else {
-            rounded(NSRect(x:32,y:150,width:336,height:168),radius:12,fill:c.input,border:c.codeBorder)
+            rounded(NSRect(x:32,y:150,width:336,height:168),radius:12,fill:c.input,border:.clear)
             withShadow(.clear,blur:0) {
                 let circle=NSBezierPath(ovalIn:NSRect(x:33,y:356,width:12,height:12));circle.lineWidth=2;c.spinnerBorder.setStroke();circle.stroke()
                 let start:CGFloat = -135+CGFloat(owner.dither.phase/0.7*360)
@@ -93,6 +92,7 @@ final class FlippedView: NSView {
         guard let owner else { return }
         Prism.draw(owner)
         switch owner.currentView {
+        case "insights": owner.drawInsights()
         case "connected", "device": break
         case "token":
             let focus = (owner.controls["token"] as? NSTextField)?.currentEditor() != nil
@@ -104,9 +104,7 @@ final class FlippedView: NSView {
                 let line=NSBezierPath();line.move(to:NSPoint(x:78.5,y:y+14.7));line.line(to:NSPoint(x:78.5,y:y+18));line.lineWidth=1.2;line.lineCapStyle = .round;line.stroke()
                 c.danger.setFill();NSBezierPath(ovalIn:NSRect(x:77.7,y:y+19.5,width:1.6,height:1.6)).fill()
             }
-        case "settings":
-            rounded(NSRect(x:32,y:100,width:336,height:88),radius:12,fill:owner.panelFill(c),border:owner.panelBorder(c))
-            rounded(NSRect(x:32,y:200,width:336,height:88),radius:12,fill:owner.panelFill(c),border:owner.panelBorder(c))
+        case "settings": break
         default: break
         }
     }
@@ -134,7 +132,7 @@ final class DitherView: NSView {
         needsDisplay = true
     }
     // This zero-sized view is now only the shared animation ticker for the
-    // active-dot pulse and device spinner. It deliberately paints no pixels.
+    // live signal and device spinner. It deliberately paints no pixels.
     override func draw(_ dirtyRect: NSRect) {}
     deinit { timer?.invalidate() }
 }

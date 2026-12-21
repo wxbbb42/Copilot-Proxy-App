@@ -2,7 +2,11 @@
 
 package desktop
 
-import "unsafe"
+import (
+	"fmt"
+	"syscall"
+	"unsafe"
+)
 
 const trayAboutID = 4
 
@@ -33,6 +37,10 @@ func (w *Window) createTrayMenu() uintptr {
 		return 0
 	}
 	connected := w.trayConnected()
+	if connected {
+		label := w.traySummary()
+		proc("AppendMenuW", menu, 1, 501, uintptr(unsafe.Pointer(wide(label))))
+	}
 	for _, row := range trayBridges {
 		flags := uintptr(0)
 		if !connected || w.busy {
@@ -59,6 +67,27 @@ func (w *Window) createTrayMenu() uintptr {
 		proc("AppendMenuW", menu, 1, 3, uintptr(unsafe.Pointer(wide(label))))
 	}
 	proc("AppendMenuW", menu, 0x800, 0, 0)
+	add := func(id int, title string, enabled bool) {
+		flags := uintptr(0)
+		if !enabled {
+			flags = 1
+		}
+		proc("AppendMenuW", menu, flags, uintptr(id), uintptr(unsafe.Pointer(wide(title))))
+	}
+	ready := w.view != "starting" && w.view != "quitting"
+	add(idInsights, "Usage Insights…\tCtrl+I", connected && !w.busy)
+	refresh := "Refresh Models\tCtrl+R"
+	if w.checkingModels() {
+		refresh = "Checking Models…"
+	}
+	add(idRefreshModels, refresh, connected && !w.busy && !w.checkingModels())
+	add(idSettings, "Settings…\tCtrl+,", ready && w.view != "device" && !w.busy)
+	update := "Check for Updates…"
+	if w.checkingUpdates {
+		update = "Checking for Updates…"
+	}
+	add(idUpdates, update, ready && !w.checkingUpdates)
+	proc("AppendMenuW", menu, 0x800, 0, 0)
 	proc("AppendMenuW", menu, 0, trayAboutID, uintptr(unsafe.Pointer(wide("About Bifröst"))))
 	proc("AppendMenuW", menu, 0, 1, uintptr(unsafe.Pointer(wide("Show Bifröst"))))
 	proc("AppendMenuW", menu, 0x800, 0, 0)
@@ -76,7 +105,7 @@ func (w *Window) measureMenuItem(address uintptr) bool {
 	}
 	for _, row := range trayBridges {
 		if int(item.ID) == row.id {
-			item.Width = uint32(190 * w.dpi / 96)
+			item.Width = uint32(283 * w.dpi / 96)
 			item.Height = uint32(28 * w.dpi / 96)
 			kernel.NewProc("RtlMoveMemory").Call(address, uintptr(unsafe.Pointer(&item)), unsafe.Sizeof(item))
 			return true
@@ -119,7 +148,10 @@ func (w *Window) drawMenuItem(address uintptr) bool {
 		p.artwork(row.artwork, 8-(iconSize-16)/2, (height-iconSize)/2, iconSize, toRGB(bg), toRGB(fg), true)
 		p.text(row.Name, 34, 0, 128, height, w.font, toRGB(fg), 0x824)
 		if active {
-			p.text("✓", 164, 0, 20, height, w.font, toRGB(fg), 0x825)
+			if label := text(object(w.activity()["labels"])[row.ID]); label != "" && !w.statusStale {
+				p.text(label, 134, 0, 116, height, w.small, toRGB(fg), 0x826)
+			}
+			p.text("✓", 256, 0, 20, height, w.font, toRGB(fg), 0x825)
 		}
 		gdi.NewProc("RestoreDC").Call(item.DC, saved)
 		return true
@@ -153,12 +185,52 @@ func (w *Window) activateTrayItem(selected uintptr) {
 	case 1:
 		w.Show()
 	case 2:
-		w.quit()
+		w.requestQuit()
+	case idUpdates:
+		w.checkUpdates()
+	case idSettings, idInsights, idRefreshModels:
+		if !w.busy {
+			w.Show()
+			w.command(int(selected))
+		}
 	case trayAboutID:
 		w.showAbout()
 	case idClaude, idCodex, idGrok, idAntigravity, idWorkBuddy:
 		if w.trayConnected() && !w.busy {
 			w.command(int(selected))
 		}
+	}
+}
+
+func (w *Window) traySummary() string {
+	if w.statusStale {
+		return "Status unavailable"
+	}
+	label := "Idle"
+	if n := metric(w.activity()["count"]); n > 0 {
+		label = fmt.Sprintf("%d in progress", n)
+	}
+	if used, total, valid := w.usage(); valid {
+		label += fmt.Sprintf("  ·  %.0f%% credits used", 100*used/total)
+	}
+
+	return label
+}
+func (w *Window) updateTrayTip() {
+	if !w.tray {
+		return
+	}
+	label := "Bifröst"
+	if w.trayConnected() {
+		label += " · " + w.traySummary()
+	}
+	if label == w.trayTip {
+		return
+	}
+	n := notifyIcon{HWnd: w.Handle, ID: 1, Flags: 4}
+	n.Size = uint32(unsafe.Sizeof(n))
+	copy(n.Tip[:], syscall.StringToUTF16(label))
+	if ok, _, _ := shell.NewProc("Shell_NotifyIconW").Call(1, uintptr(unsafe.Pointer(&n))); ok != 0 {
+		w.trayTip = label
 	}
 }

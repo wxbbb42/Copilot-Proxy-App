@@ -30,18 +30,32 @@ final class VisualNative: AppDelegate {
         dither.frozen=true
         window.title="Bifröst Native Visual Test — isolated"
         if captureMotion {
-            fixtures = ["idle","connected"].flatMap { Array(repeating: ("dark", $0), count: 72) }
+            fixtures = ["idle","connected","activity"].flatMap { Array(repeating: ("dark", $0), count: 72) }
         } else if testingFonts {fixtures=fontVariants.map{_ in ("dark","device")}}
-        else {for theme in ["light","dark"] {for view in ["connected","idle","token","device","no-usage","hover","workbuddy-hover","token-error","connected-launch-error","all-paused","settings","models-new","models-checking"] {fixtures.append((theme,view))}}}
+        else {for theme in ["light","dark"] {for view in ["connected","idle","token","device","no-usage","hover","workbuddy-hover","token-error","connected-launch-error","all-paused","settings","models-new","models-checking","insights","activity","concurrent","unsaved","expired","waiting-quit"] {fixtures.append((theme,view))}}}
         nextFixture()
     }
     func nextFixture() {
         guard index<fixtures.count else {NSApp.terminate(nil);return}
         let (theme,view)=fixtures[index]
-        currentView=["no-usage","hover","workbuddy-hover","connected-launch-error","all-paused","models-new","models-checking"].contains(view) ? "connected":view=="token-error" ? "token":view
+        currentView=["no-usage","hover","workbuddy-hover","connected-launch-error","all-paused","models-new","models-checking","activity"].contains(view) ? "connected":view=="token-error" ? "token":view
         status=["connected":true,"username":"example","version":"2.4.3","releaseDate":"2026-11-28","appearance":theme,
                 "claudeEnabled":view != "all-paused","codexEnabled":view != "all-paused","grokEnabled":false,"antigravityEnabled":false,"workbuddyEnabled":view=="workbuddy-hover","desktopLaunchSupported":true,
                 "claudeDesktopLaunchSupported":true,"grokDesktopLaunchSupported":true,"antigravityDesktopLaunchSupported":true,"workbuddyDesktopLaunchSupported":true]
+        if view=="activity" || view=="insights" {
+            status["activity"]=["count":2,"running":["codex":1,"claude":1],"models":["codex":"gpt-5.4","claude":"claude-sonnet-4.6"],"labels":["claude":"Streaming · 5s","codex":"Thinking · 18s"],"Today":["Requests":124,"Reports":86,"Success":"97%","Failed":2,"Cancelled":1,"First":"1.28s","Clients":["codex":82,"claude":25,"grok":4,"antigravity":9,"workbuddy":4],"Tokens":"142.4k in · 8.7k out · 94.1k cached"]]
+        }
+        if status["activity"] == nil {status["activity"]=["count":0,"labels":["codex":"Idle","claude":"Idle","workbuddy":"Idle"]]}
+        waitingToQuit = view=="waiting-quit"
+        if view=="unsaved" {
+            currentView="insights"
+            status["activity"]=["unsaved":true,"Today":["Requests":0,"Success":"—","Reports":0,"First":"—"]]
+        }
+        if view=="concurrent" || waitingToQuit {
+            currentView="connected"
+            status["activity"]=["count":3,"running":["claude":1,"codex":2],"labels":["claude":"Stalled · 48s","codex":"2 live · Rate limited"]]
+            status["inFlight"]=["total":3]
+        }
         if view=="models-new" {status["modelRefresh"]=["running":false,"added":["codex":1,"claude":2]]}
         if view=="models-checking" {status["modelRefresh"]=["running":true]}
         if view != "no-usage" {status["usage"]=["creditsUsed":1200.5,"entitlement":1000000,"unlimited":false]}
@@ -55,6 +69,9 @@ final class VisualNative: AppDelegate {
         if testingFonts {(controls["code"] as? NativeLabel)?.font=fontVariants[index].1}
         verificationURL="https://github.com/login/device"
         (controls["browser"] as? NSButton)?.title=verificationURL
+        if view=="expired" {
+            currentView="device";deviceCode="expired";nextPoll = .distantPast;expires = .distantPast;pollDevice()
+        }
         render()
         (controls["claudeLaunch"] as? NativeButton)?.failed=view=="connected-launch-error"
         window.makeFirstResponder(nil)

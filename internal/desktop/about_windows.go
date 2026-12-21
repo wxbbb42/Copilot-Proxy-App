@@ -29,5 +29,8 @@ func (w *Window) showAbout() {
 		date = w.aboutReleaseDate
 	}
 	message := aboutText(version, date)
+	if summary := text(w.status["imageSummary"]); summary != "" {
+		message += "\r\n\r\n" + summary
+	}
 	proc("MessageBoxW", w.Handle, uintptr(unsafe.Pointer(wide(message))), uintptr(unsafe.Pointer(wide("About Bifröst"))), 0x40)
 }

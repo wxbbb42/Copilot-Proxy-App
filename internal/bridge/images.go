@@ -105,6 +105,7 @@ func resolveImage(body object, catalog []object, endpoint string) (object, objec
 // Called under a.mu on every account change and Codex off/on transition. Old
 // requests are cancelled immediately, even if no upstream bytes arrive.
 func (a *App) resetImagesLocked() {
+	a.imageSummary = ""
 	if a.imageCancel != nil {
 		a.imageCancel()
 	}

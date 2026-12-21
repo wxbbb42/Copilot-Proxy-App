@@ -16,7 +16,9 @@ import (
 )
 
 func (a *App) codex(w http.ResponseWriter, r *http.Request) {
-	state := a.snapshot()
+	a.mu.RLock()
+	state, epoch := a.state, a.imageCtx
+	a.mu.RUnlock()
 	if state.Token == "" || !state.Codex {
 		respond(w, 401, object{"error": "Codex bridge not active"})
 		return
@@ -91,7 +93,11 @@ func (a *App) codex(w http.ResponseWriter, r *http.Request) {
 		// constraints, and repeat the check before a repaired retry. This keeps
 		// every actual Copilot-bound Responses payload inside the safety budget.
 		if validResponsesRequest {
-			compacted, stats, compactErr := compactCodexResponsesRequest(requestBody, len(body))
+			if epoch.Err() != nil {
+				respond(w, 409, object{"error": "Codex session changed"})
+				return
+			}
+			compacted, stats, compactErr := prepareImages(r.Context(), requestBody, len(body), codexImageLimits{MaxBytes: codexResponsesOutboundMaxBytes, MaxImages: codexResponsesOutboundMaxImages})
 			if compactErr != nil {
 				if errors.Is(compactErr, errCodexResponsesRequestTooLarge) {
 					respond(w, http.StatusRequestEntityTooLarge, codexResponsesRequestTooLargeBody())
@@ -102,12 +108,22 @@ func (a *App) codex(w http.ResponseWriter, r *http.Request) {
 			}
 			if compacted != nil {
 				body = compacted
-				log.Printf("Codex image history compaction: images %d -> %d, bytes %d -> %d", stats.ImagesBefore, stats.ImagesKept, stats.InputBytes, stats.OutputBytes)
+				a.recordImageStats(epoch, stats)
+				log.Printf("Codex image history compaction: images %d -> %d, bytes %d -> %d, compressed %d", stats.ImagesBefore, stats.ImagesKept, stats.InputBytes, stats.OutputBytes, stats.ImagesCompressed)
 			}
+		}
+		if epoch.Err() != nil {
+			respond(w, 409, object{"error": "Codex session changed"})
+			return
 		}
 		response, err := a.copilotWithRetry(r.Context(), r.Method, path, body, &authRetried)
 		if err != nil {
 			respond(w, 502, object{"error": err.Error()})
+			return
+		}
+		if validResponsesRequest && response.StatusCode == http.StatusRequestEntityTooLarge {
+			response.Body.Close()
+			respond(w, 413, object{"error": object{"type": "invalid_request_error", "code": "request_too_large", "param": "input", "message": "Copilot declined the request size. Compact this conversation or reduce the attachment size before retrying."}})
 			return
 		}
 		if response.StatusCode == 400 || response.StatusCode == 403 || response.StatusCode == 404 || response.StatusCode == 410 {

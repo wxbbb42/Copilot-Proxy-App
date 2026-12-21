@@ -49,6 +49,7 @@ func (a *App) control(w http.ResponseWriter, r *http.Request) {
 			status := object{"ready": a.stateReady, "initializing": !a.stateReady, "version": a.options.Version, "releaseDate": a.options.ReleaseDate, "error": a.lastError, "lastEffort": a.lastEffort, "usage": a.usage, "appearance": a.appearance}
 			if a.stateReady {
 				status["connected"] = s.Token != ""
+				status["imageSummary"] = a.imageSummary
 				status["username"] = s.Username
 				status["authMethod"] = s.Method
 				status["codexEnabled"] = s.Codex

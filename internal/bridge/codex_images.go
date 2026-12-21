@@ -1,14 +1,19 @@
 package bridge
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
+	"strings"
+	"time"
 )
 
 const (
 	codexResponsesOutboundMaxBytes  = 28 << 20
 	codexResponsesOutboundMaxImages = 64
-	codexImageOmissionText          = "[Earlier image omitted by Bifröst to keep this Codex conversation within the Copilot request limit. Newer images and surrounding text remain available.]"
+	codexImageOmissionText          = "[Image omitted for request size. Do not infer its contents. Ask the user to reattach it only if needed.]"
 )
 
 var errCodexResponsesRequestTooLarge = errors.New("Codex Responses request exceeds the Copilot payload limit")
@@ -19,13 +24,14 @@ type codexImageLimits struct {
 }
 
 type codexImageCompaction struct {
-	InputBytes    int
-	OutputBytes   int
-	ImagesBefore  int
-	ImagesKept    int
-	ImagesOmitted int
-	CountLimited  bool
-	SizeLimited   bool
+	InputBytes       int
+	OutputBytes      int
+	ImagesBefore     int
+	ImagesKept       int
+	ImagesOmitted    int
+	ImagesCompressed int
+	CountLimited     bool
+	SizeLimited      bool
 }
 
 type codexImageSlot struct {
@@ -33,6 +39,8 @@ type codexImageSlot struct {
 	index      int
 	generated  object
 	savedBytes int
+	original   string
+	current    bool
 }
 
 func codexImageOmissionPart() object {
@@ -81,11 +89,21 @@ func appendCodexContentImages(slots []codexImageSlot, parts []any, markerBytes i
 		if !codexInputImage(part) {
 			continue
 		}
-		encoded, err := json.Marshal(part)
+		// Normal data URLs consist of ASCII with no JSON escapes. Avoid a
+		// second full-size allocation while measuring each attachment.
+		url := str(part["image_url"])
+		ref := part
+		extra := 0
+		if payload, _ := inlinePayload(url); payload != "" && !strings.ContainsAny(payload, "\r\n\t\\\"<>&") {
+			ref = maps.Clone(part)
+			ref["image_url"] = ""
+			extra = len(url)
+		}
+		encoded, err := json.Marshal(ref)
 		if err != nil {
 			return nil, err
 		}
-		slots = append(slots, codexImageSlot{parts: parts, index: index, savedBytes: len(encoded) - markerBytes})
+		slots = append(slots, codexImageSlot{parts: parts, index: index, original: url, savedBytes: len(encoded) + extra - markerBytes})
 	}
 	return slots, nil
 }
@@ -96,7 +114,16 @@ func collectCodexResponseImages(body object) ([]codexImageSlot, error) {
 		return nil, err
 	}
 	slots := []codexImageSlot{}
-	for _, raw := range arr(body["input"]) {
+	input := arr(body["input"])
+	latestUser := -1
+	for i, raw := range input {
+		item := obj(raw)
+		if item["role"] == "user" && (item["type"] == nil || item["type"] == "message") {
+			latestUser = i
+		}
+	}
+	for i, raw := range input {
+		start := len(slots)
 		item := obj(raw)
 		typ := str(item["type"])
 		isMessage := typ == "message"
@@ -106,6 +133,11 @@ func collectCodexResponseImages(body object) ([]codexImageSlot, error) {
 		}
 		if isMessage {
 			slots, err = appendCodexContentImages(slots, codexStructuredParts(item, "content"), len(marker))
+			if i == latestUser {
+				for j := start; j < len(slots); j++ {
+					slots[j].current = true
+				}
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -137,6 +169,19 @@ func collectCodexResponseImages(body object) ([]codexImageSlot, error) {
 // by the current HTTP call. A nil wire means the original request bytes remain
 // valid and must be forwarded byte-for-byte.
 func compactCodexResponseImages(body object, originalBytes int, limits codexImageLimits) ([]byte, codexImageCompaction, error) {
+	return prepareImages(context.Background(), body, originalBytes, limits)
+}
+
+func (a *App) recordImageStats(epoch context.Context, stats codexImageCompaction) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if epoch != a.imageCtx || epoch.Err() != nil {
+		return
+	}
+	a.imageSummary = fmt.Sprintf("Codex %.1f → %.1f MiB · %d/%d images", float64(stats.InputBytes)/(1<<20), float64(stats.OutputBytes)/(1<<20), stats.ImagesKept, stats.ImagesBefore)
+}
+
+func prepareImages(ctx context.Context, body object, originalBytes int, limits codexImageLimits) ([]byte, codexImageCompaction, error) {
 	stats := codexImageCompaction{InputBytes: originalBytes, OutputBytes: originalBytes}
 	if limits.MaxBytes <= 0 || limits.MaxImages < 0 {
 		return nil, stats, errors.New("invalid Codex image compaction limits")
@@ -145,35 +190,117 @@ func compactCodexResponseImages(body object, originalBytes int, limits codexImag
 	if err != nil {
 		return nil, stats, err
 	}
+	// The last user attachment outranks later tool screenshots. Only reorder
+	// slot references, never the original messages or the tool call sequence.
+	for i := len(slots) - 1; i >= 0; i-- {
+		if slots[i].current {
+			last := slots[i]
+			copy(slots[i:], slots[i+1:])
+			slots[len(slots)-1] = last
+			break
+		}
+	}
 	stats.ImagesBefore = len(slots)
 	stats.ImagesKept = len(slots)
 	stats.CountLimited = len(slots) > limits.MaxImages
 	stats.SizeLimited = originalBytes > limits.MaxBytes
-	if !stats.CountLimited && !stats.SizeLimited {
+	soft := limits.MaxBytes * 24 / 28
+	if !stats.CountLimited && originalBytes <= soft {
 		return nil, stats, nil
 	}
 	if len(slots) == 0 {
-		return nil, stats, errCodexResponsesRequestTooLarge
+		if stats.SizeLimited {
+			return nil, stats, errCodexResponsesRequestTooLarge
+		}
+		return nil, stats, nil
 	}
-
-	omitted := len(slots) - limits.MaxImages
-	if omitted < 0 {
-		omitted = 0
+	work := imageWork{ctx: ctx, deadline: time.Now().Add(2500 * time.Millisecond), pixels: 96_000_000}
+	projected := originalBytes
+	target := limits.MaxBytes * 26 / 28
+	if !stats.SizeLimited {
+		target = limits.MaxBytes * 23 / 28
 	}
-	for index := 0; index < omitted; index++ {
-		slots[index].omit()
+	changed := false
+	omitted := 0
+	compressed := make([]bool, len(slots))
+	omit := func(i int) {
+		slot := slots[i]
+		projected -= slot.savedBytes
+		if compressed[i] {
+			stats.ImagesCompressed--
+		}
+		slot.omit()
+		omitted++
+		changed = true
+	}
+	// A count limit cannot be addressed by recompression.
+	for omitted < len(slots)-limits.MaxImages {
+		omit(omitted)
+	}
+	shrink := func(i, stage int) {
+		slot := &slots[i]
+		if slot.original == "" {
+			return
+		}
+		part := obj(slot.parts[slot.index])
+		out := work.encode(slot.original, stage)
+		if out == "" {
+			return
+		}
+		old := str(part["image_url"])
+		if len(out) >= len(old) {
+			return
+		}
+		part["image_url"] = out
+		saved := len(old) - len(out)
+		projected -= saved
+		slot.savedBytes -= saved
+		if !compressed[i] {
+			stats.ImagesCompressed++
+			compressed[i] = true
+		}
+		changed = true
+	}
+	// Prefer full-resolution history. Keep the newest two originals below
+	// the hard limit and avoid resizing anything unless still over budget.
+	if originalBytes > soft {
+		for i := omitted; i < len(slots)-1 && projected > target; i++ {
+			if i == len(slots)-2 && projected <= limits.MaxBytes {
+				break
+			}
+			shrink(i, 0)
+		}
+	}
+	if projected > limits.MaxBytes {
+		for stage := 1; stage <= 2 && projected > limits.MaxBytes; stage++ {
+			for i := omitted; i < len(slots)-1 && projected > target; i++ {
+				shrink(i, stage)
+			}
+		}
+	}
+	if !changed && !stats.SizeLimited {
+		return nil, stats, nil
 	}
 	wire, err := json.Marshal(body)
 	if err != nil {
 		return nil, stats, err
 	}
-	if len(wire) > limits.MaxBytes {
+	projected = len(wire)
+	if projected > limits.MaxBytes {
 		stats.SizeLimited = true
-		projectedBytes := len(wire)
-		for omitted < len(slots) && projectedBytes > limits.MaxBytes {
-			projectedBytes -= slots[omitted].savedBytes
-			slots[omitted].omit()
-			omitted++
+		for omitted < len(slots)-1 && projected > limits.MaxBytes {
+			omit(omitted)
+		}
+		if projected > limits.MaxBytes && omitted < len(slots) {
+			last := len(slots) - 1
+			for stage := 0; stage <= 2 && projected > limits.MaxBytes; stage++ {
+				shrink(last, stage)
+			}
+			// A prior turn can be dropped. Do not silently discard the only
+			// visual evidence for the user's latest instruction.
+			if projected > limits.MaxBytes && !slots[last].current {
+				omit(last)
+			}
 		}
 		wire, err = json.Marshal(body)
 		if err != nil {
@@ -189,18 +316,11 @@ func compactCodexResponseImages(body object, originalBytes int, limits codexImag
 	return wire, stats, nil
 }
 
-func compactCodexResponsesRequest(body object, originalBytes int) ([]byte, codexImageCompaction, error) {
-	return compactCodexResponseImages(body, originalBytes, codexImageLimits{
-		MaxBytes:  codexResponsesOutboundMaxBytes,
-		MaxImages: codexResponsesOutboundMaxImages,
-	})
-}
-
 func codexResponsesRequestTooLargeBody() object {
 	return object{"error": object{
 		"type":    "invalid_request_error",
 		"code":    "request_too_large",
 		"param":   "input",
-		"message": "The Codex Responses request remains larger than 28 MiB after older images were omitted. Reduce non-image attachments or tool output and retry this conversation.",
+		"message": "The Codex request still exceeds 28 MiB. Reduce the latest image, attachments or tool output, or compact this conversation before retrying.",
 	}}
 }

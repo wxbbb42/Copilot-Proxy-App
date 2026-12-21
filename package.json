@@ -1,6 +1,6 @@
 {
   "name": "bifrost",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Route Claude Code, OpenAI Codex, Grok Build, Antigravity, WorkBuddy and WorkBuddy AI through your GitHub Copilot subscription",
   "scripts": {
     "test": "go test ./...",

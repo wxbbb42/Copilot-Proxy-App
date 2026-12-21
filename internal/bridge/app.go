@@ -48,6 +48,7 @@ type session struct {
 	Method       string `json:"authMethod"`
 }
 type App struct {
+	imageSummary                  string
 	modelRefresh                  refreshState // protected by mu
 	workbuddyHistory              *workbuddyChatHistory
 	stateReady                    bool
@@ -289,6 +290,7 @@ func (a *App) Stop() error {
 		log.Printf("Bifröst shutdown: cancelling bridge services")
 		a.mu.Lock()
 		a.cancel()
+		a.imageSummary = ""
 		a.workbuddyHistory = nil
 		a.mu.Unlock()
 		a.models.pause()

@@ -171,7 +171,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
         if let core = core, !core.isEmpty, core != version {
             details.append("Core " + core)
         }
-        options[.credits] = NSAttributedString(string: details.joined(separator: " · "))
+        var credits = details.joined(separator: " · ")
+        if let summary = status["imageSummary"] as? String, !summary.isEmpty {
+            credits += "\n\n" + summary
+        }
+        options[.credits] = NSAttributedString(string: credits)
         return options
     }
 

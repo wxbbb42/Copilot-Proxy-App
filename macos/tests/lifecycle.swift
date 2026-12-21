@@ -34,6 +34,10 @@ let aboutItem = NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "About Bif
 check(aboutItem?.target === subject && aboutItem?.action == #selector(AppDelegate.showAbout),
       "The About menu opens the version-aware standard panel")
 let sampleBundle = ["BifrostVersion":"3.0.0-beta.3","CFBundleShortVersionString":"3.0.0","CFBundleVersion":"3.0.0","BifrostBuildDate":"2026-12-09"]
+subject.status["imageSummary"]="Codex 35 → 25 MiB · 52/52 images"
+check((subject.aboutPanelOptions(bundleInfo:sampleBundle)[.credits] as? NSAttributedString)?.string.contains("52/52 images") == true,
+      "About shows the last Codex image budget result")
+subject.status.removeValue(forKey:"imageSummary")
 let startingAbout = subject.aboutPanelOptions(bundleInfo: sampleBundle)
 check(startingAbout[.applicationVersion] as? String == "3.0.0-beta.3" &&
       startingAbout[.version] as? String == "" &&

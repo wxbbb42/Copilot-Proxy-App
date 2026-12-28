@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	codexResponsesOutboundMaxBytes  = 28 << 20
-	codexResponsesOutboundMaxImages = 64
+	codexResponsesOutboundMaxBytes = 28 << 20
+	// Leave two slots below the upstream limit of 50 images per request.
+	codexResponsesOutboundMaxImages = 48
 	codexImageOmissionText          = "[Image omitted for request size. Do not infer its contents. Ask the user to reattach it only if needed.]"
 )
 

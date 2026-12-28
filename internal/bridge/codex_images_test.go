@@ -217,7 +217,8 @@ func TestCodexImageCompactionContinuousResponsesAndPrivateNumericLog(t *testing.
 	var logs bytes.Buffer
 	log.SetOutput(&logs)
 	t.Cleanup(func() { log.SetOutput(oldWriter) })
-	for turn, count := range []int{65, 66} {
+	counts := []int{48, 49, 50, 121}
+	for turn, count := range counts {
 		content := []any{object{"type": "input_text", "text": "continue the same conversation"}}
 		for index := 0; index < count; index++ {
 			content = append(content, codexTestImage("PRIVATE-IMAGE-"+strings.Repeat("x", index%5+1)))
@@ -233,15 +234,15 @@ func TestCodexImageCompactionContinuousResponsesAndPrivateNumericLog(t *testing.
 			t.Fatalf("turn %d did not continue: %d %s", turn+1, w.Code, w.Body.String())
 		}
 	}
-	if calls != 2 || len(forwarded) != 2 {
-		t.Fatal("same conversation did not reach upstream twice", calls)
+	if calls != len(counts) || len(forwarded) != len(counts) {
+		t.Fatal("same conversation did not reach upstream on every turn", calls)
 	}
 	for turn, body := range forwarded {
 		slots, err := collectCodexResponseImages(body)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(slots) != codexResponsesOutboundMaxImages {
+		if len(slots) != 48 {
 			t.Fatalf("turn %d forwarded %d images", turn+1, len(slots))
 		}
 		input := arr(body["input"])
@@ -249,7 +250,7 @@ func TestCodexImageCompactionContinuousResponsesAndPrivateNumericLog(t *testing.
 			t.Fatal("conversation identity or encrypted reasoning changed")
 		}
 		content := arr(obj(input[1])["content"])
-		omitted := turn + 1
+		omitted := counts[turn] - 48
 		for index := 1; index <= omitted; index++ {
 			if obj(content[index])["type"] != "input_text" || obj(content[index])["text"] != codexImageOmissionText {
 				t.Fatalf("turn %d oldest image %d was not omitted", turn+1, index)
@@ -260,7 +261,7 @@ func TestCodexImageCompactionContinuousResponsesAndPrivateNumericLog(t *testing.
 		}
 	}
 	text := logs.String()
-	if !strings.Contains(text, "images 65 -> 64") || !strings.Contains(text, "images 66 -> 64") || !strings.Contains(text, "bytes ") {
+	if !strings.Contains(text, "images 49 -> 48") || !strings.Contains(text, "images 121 -> 48") || !strings.Contains(text, "bytes ") {
 		t.Fatal("numeric compaction log missing", text)
 	}
 	for _, secret := range []string{"PRIVATE-IMAGE", "PRIVATE-OPAQUE", codexImageOmissionText} {
@@ -270,7 +271,7 @@ func TestCodexImageCompactionContinuousResponsesAndPrivateNumericLog(t *testing.
 	}
 }
 
-func TestCodexImageCompactionProxyReducesThirtyFiveMiBHistoryBelowTarget(t *testing.T) {
+func TestCodexImageCompactionProxyReducesThirtySixMiBHistoryBelowTarget(t *testing.T) {
 	var forwarded []byte
 	a := testApp(t, func(r *http.Request) (*http.Response, error) {
 		var err error
@@ -288,9 +289,9 @@ func TestCodexImageCompactionProxyReducesThirtyFiveMiBHistoryBelowTarget(t *test
 	a.expiry = float64(time.Now().Add(time.Hour).Unix())
 	a.models.sessionStarted = true
 
-	payload := strings.Repeat("x", 512<<10)
+	payload := strings.Repeat("x", 768<<10)
 	content := []any{object{"type": "input_text", "text": "keep the same conversation"}}
-	for index := 0; index < 70; index++ {
+	for index := 0; index < 48; index++ {
 		content = append(content, codexTestImage(payload))
 	}
 	body := object{"model": "gpt-test", "stream": true, "input": []any{object{"type": "message", "role": "user", "content": content}}}

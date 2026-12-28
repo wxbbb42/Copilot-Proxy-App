@@ -6,18 +6,18 @@ In Norse mythology, Bifröst is the rainbow bridge between Midgard and Asgard.
 This desktop app bridges your local AI clients and the models available through
 your GitHub Copilot account. It runs natively on Apple Silicon macOS and Windows x64.
 
-## Stable downloads · Bifröst 3.5.0
+## Stable downloads · Bifröst 3.5.1
 
 Bifröst continues [Kobashi](https://github.com/xjin6/kobashi) in this fork.
-See the [release notes](docs/releases/3.5.0.md), [upgrade compatibility](docs/BRANDING.md), [architecture guide](docs/ARCHITECTURE.md)
+See the [release notes](docs/releases/3.5.1.md), [upgrade compatibility](docs/BRANDING.md), [architecture guide](docs/ARCHITECTURE.md)
 and [build instructions](#build-and-test).
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| Apple Silicon, macOS 12+ | [Bifrost-macOS.zip](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.5.0/Bifrost-macOS.zip) | Extract outside the checkout and move `Bifröst.app` to Applications. |
-| Windows 10/11 x64 | [Bifrost.exe](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.5.0/Bifrost.exe) | Run the standalone executable. |
+| Apple Silicon, macOS 12+ | [Bifrost-macOS.zip](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.5.1/Bifrost-macOS.zip) | Extract outside the checkout and move `Bifröst.app` to Applications. |
+| Windows 10/11 x64 | [Bifrost.exe](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.5.1/Bifrost.exe) | Run the standalone executable. |
 
-[SHA-256 checksums](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.5.0/SHA256SUMS.txt)
+[SHA-256 checksums](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.5.1/SHA256SUMS.txt)
 
 **Upgrading from Kobashi** — Quit the previous app normally before opening Bifröst.
 Both names share settings, client profiles, startup registration and local ports.
@@ -67,7 +67,7 @@ Bifröst never restarts a client. A catalog update cannot enable models outside 
 
 Bifröst first tries to shrink large inline PNG and JPEG images in the outbound Responses request. It preserves the saved Codex transcript and never downloads a remote image for compaction.
 
-- Up to 24 MiB and 64 images, this step forwards the original bytes. Above 24 MiB, it first tries full-resolution recompression on older images. Above 28 MiB it can also reduce resolution. A count over 64 requires removing image slots regardless of size.
+- Up to 24 MiB and 48 images, this step forwards the original bytes. Above 24 MiB, it first tries full-resolution recompression on older images. Above 28 MiB it can also reduce resolution. A count over 48 requires removing image slots regardless of size.
 - When an inline image must be removed, the agent receives a short notice in its place. The notice asks it to avoid guessing and to request a new attachment only if needed. Generated-image calls keep their metadata and clear the omitted result.
 - Bifröst prioritizes the last image in the most recent user message. If the request is still too large, the bridge returns a size error. Compact the conversation or reduce attachments and tool output. The bridge does not retry a 413 automatically.
 - **About Bifröst** shows the last adjusted request size and the number of images retained.

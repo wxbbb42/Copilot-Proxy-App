@@ -104,7 +104,7 @@ func TestImageHistoryOnlySendsOmissionNotice(t *testing.T) {
 	original := jsonBytes(historyFixture(urls...))
 	rec := httptest.NewRecorder()
 	a.codex(rec, httptest.NewRequest("POST", "/v1/responses", bytes.NewReader(original)))
-	if rec.Code != 200 || !strings.Contains(a.imageSummary, "64/65 images") {
+	if rec.Code != 200 || !strings.Contains(a.imageSummary, "48/65 images") {
 		t.Fatal(rec.Code, a.imageSummary)
 	}
 	if err := filepath.WalkDir(a.options.Home, func(path string, entry os.DirEntry, err error) error {

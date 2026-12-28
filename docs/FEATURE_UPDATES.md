@@ -4,7 +4,7 @@
 它记录实际行为、实现入口、验证方式和适用范围；TokenX 可以先按稳定的 `KB-*`
 编号核对能力，再阅读上次同步日期之后的更新。
 
-基线核对日期：**2026-12-21**。当前正式版 **Bifröst 3.5.0**；原生迁移以
+基线核对日期：**2026-12-28**。当前正式版 **Bifröst 3.5.1**；原生迁移以
 已发布 **v2.4.3** 的行为为基准。各构建与发布状态见更新记录。这里的
 “源码已具备”不代表所有历史能力都在每个平台重新实测，具体构建与验证状态见最新
 更新记录。
@@ -590,7 +590,12 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
 - TokenX 对齐时请核对数量与字节限制能否分别生效。回归用例位于
   `internal/bridge/codex_images_test.go` 和 `codex_image_encode_test.go`，
   覆盖 48、49、50、65、121 张图片及数量达标但体积超限的请求。
-- 已核对双端共享入口和发布清单。两端原生测试、构建与发布结果以对应版本的 GitHub Actions 和 Release 为准。
+- [v3.5.1](https://github.com/wxbbb42/Copilot-Proxy-App/releases/tag/v3.5.1) 已发布为 Latest，对应提交 `72f0edb`。升级并重新启动后生效，原会话可重试。
+- macOS ZIP 在本地 Apple Silicon 上构建，247 项 Cocoa 断言通过。Windows EXE 来自
+  [Windows x64 原生任务](https://github.com/wxbbb42/Copilot-Proxy-App/actions/runs/52231877422/job/161521372875)。
+  两端 246 项构建输入哈希一致，均通过 Go 竞态测试、静态检查、打包和运行自检。发布时云端 macOS 任务仍在排队。
+  使用模拟请求验证，未进行真实账号推理或 Windows 人工交互验收。
+- 重新下载三个附件后，两包均通过 `SHA256SUMS.txt` 校验，解压后的 Mac 应用通过签名检查。
 
 ### 2026-12-21 · Bifröst 3.5.0 正式发布
 

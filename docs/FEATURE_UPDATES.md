@@ -4,7 +4,7 @@
 它记录实际行为、实现入口、验证方式和适用范围；TokenX 可以先按稳定的 `KB-*`
 编号核对能力，再阅读上次同步日期之后的更新。
 
-基线核对日期：**2026-12-28**。当前候选 **Bifröst 3.6.0**，上次正式版 **3.5.1**；原生迁移以
+基线核对日期：**2026-12-28**。当前正式版 **Bifröst 3.6.0**；原生迁移以
 已发布 **v2.4.3** 的行为为基准。各构建与发布状态见更新记录。这里的
 “源码已具备”不代表所有历史能力都在每个平台重新实测，具体构建与验证状态见最新
 更新记录。
@@ -510,10 +510,18 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
   `internal/providers/antigravity/cloudcode.go` 和 `assets/providers.json`。
   Cocoa 的 Dashboard、Views、Providers 与 Win32 的 desktop 布局、菜单均移除旧客户端。
 - 本地 Go race、vet、Windows 测试交叉编译、Swift 类型检查及 88 项历史对照通过。
-  模拟验证登录目录、模型归属、权限失败、流式响应和旧配置冲突。原生任务和正式附件需另行核对。
+  模拟验证登录目录、模型归属、权限失败、流式响应和旧配置冲突。原生验证与附件如下。
   未实测 Google 登录、远控配对和真实推理。升级并从 Bifröst 打开新窗口后生效。
   TokenX 对照时区分原生 Google 请求与 Copilot 模型请求，核对恢复路径和旧入口移除。
 
+
+- [v3.6.0](https://github.com/wxbbb42/Copilot-Proxy-App/releases/tag/v3.6.0) 于 06:17 UTC 发布为 Latest，提交 `dd1b04f`。
+  Mac ZIP 来自本地 Apple Silicon 原生构建，[Windows x64](https://github.com/wxbbb42/Copilot-Proxy-App/actions/runs/52236116635/job/161534680740)
+  通过原生测试并构建 EXE。两端 234 项输入与该提交一致，均通过运行自检。
+  云端 ARM Mac 因容量不足未分配运行机，另在 [Intel Mac](https://github.com/wxbbb42/Copilot-Proxy-App/actions/runs/52237223840)
+  签出同一候选提交，通过 218 项 Cocoa 断言、36 个原生状态渲染与 18 组历史 WebKit 对照。
+  已查看合成明暗主面板与统计页。未在 Windows 手工操作或验证真实远控。
+  GitHub 三个附件摘要一致，回下载后两包校验通过，解压后的 Mac 应用通过签名验证和运行自检，未公证。
 
 ### 2026-12-28 · 3.5.1 · KB-003 · Codex 多图请求
 

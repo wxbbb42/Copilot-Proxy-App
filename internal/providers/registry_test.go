@@ -3,7 +3,7 @@ package providers
 import "testing"
 
 func TestNativeContract(t *testing.T) {
-	want := []string{"claude", "codex", "grok", "antigravity", "workbuddy"}
+	want := []string{"claude", "codex", "grok", "antigravity"}
 	entries := All()
 	if len(entries) != len(want) {
 		t.Fatal(entries)

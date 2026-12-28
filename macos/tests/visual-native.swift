@@ -32,20 +32,20 @@ final class VisualNative: AppDelegate {
         if captureMotion {
             fixtures = ["idle","connected","activity"].flatMap { Array(repeating: ("dark", $0), count: 72) }
         } else if testingFonts {fixtures=fontVariants.map{_ in ("dark","device")}}
-        else {for theme in ["light","dark"] {for view in ["connected","idle","token","device","no-usage","hover","workbuddy-hover","token-error","connected-launch-error","all-paused","settings","models-new","models-checking","insights","activity","concurrent","unsaved","expired","waiting-quit"] {fixtures.append((theme,view))}}}
+        else {for theme in ["light","dark"] {for view in ["connected","idle","token","device","no-usage","hover","token-error","connected-launch-error","all-paused","settings","models-new","models-checking","insights","activity","concurrent","unsaved","expired","waiting-quit"] {fixtures.append((theme,view))}}}
         nextFixture()
     }
     func nextFixture() {
         guard index<fixtures.count else {NSApp.terminate(nil);return}
         let (theme,view)=fixtures[index]
-        currentView=["no-usage","hover","workbuddy-hover","connected-launch-error","all-paused","models-new","models-checking","activity"].contains(view) ? "connected":view=="token-error" ? "token":view
+        currentView=["no-usage","hover","connected-launch-error","all-paused","models-new","models-checking","activity"].contains(view) ? "connected":view=="token-error" ? "token":view
         status=["connected":true,"username":"example","version":"2.4.3","releaseDate":"2026-11-28","appearance":theme,
-                "claudeEnabled":view != "all-paused","codexEnabled":view != "all-paused","grokEnabled":false,"antigravityEnabled":false,"workbuddyEnabled":view=="workbuddy-hover","desktopLaunchSupported":true,
-                "claudeDesktopLaunchSupported":true,"grokDesktopLaunchSupported":true,"antigravityDesktopLaunchSupported":true,"workbuddyDesktopLaunchSupported":true]
+                "claudeEnabled":view != "all-paused","codexEnabled":view != "all-paused","grokEnabled":false,"antigravityEnabled":false,"desktopLaunchSupported":true,
+                "claudeDesktopLaunchSupported":true,"grokDesktopLaunchSupported":true,"antigravityDesktopLaunchSupported":true]
         if view=="activity" || view=="insights" {
-            status["activity"]=["count":2,"running":["codex":1,"claude":1],"models":["codex":"gpt-5.4","claude":"claude-sonnet-4.6"],"labels":["claude":"Streaming · 5s","codex":"Thinking · 18s"],"Today":["Requests":124,"Reports":86,"Success":"97%","Failed":2,"Cancelled":1,"First":"1.28s","Clients":["codex":82,"claude":25,"grok":4,"antigravity":9,"workbuddy":4],"Tokens":"142.4k in · 8.7k out · 94.1k cached"]]
+            status["activity"]=["count":2,"running":["codex":1,"claude":1],"models":["codex":"gpt-5.4","claude":"claude-sonnet-4.6"],"labels":["claude":"Streaming · 5s","codex":"Thinking · 18s"],"Today":["Requests":124,"Reports":86,"Success":"97%","Failed":2,"Cancelled":1,"First":"1.28s","Clients":["codex":82,"claude":25,"grok":4,"antigravity":13],"Tokens":"142.4k in · 8.7k out · 94.1k cached"]]
         }
-        if status["activity"] == nil {status["activity"]=["count":0,"labels":["codex":"Idle","claude":"Idle","workbuddy":"Idle"]]}
+        if status["activity"] == nil {status["activity"]=["count":0,"labels":["codex":"Idle","claude":"Idle"]]}
         waitingToQuit = view=="waiting-quit"
         if view=="unsaved" {
             currentView="insights"
@@ -75,8 +75,8 @@ final class VisualNative: AppDelegate {
         render()
         (controls["claudeLaunch"] as? NativeButton)?.failed=view=="connected-launch-error"
         window.makeFirstResponder(nil)
-        for key in ["claudeLaunch","codexLaunch","grokLaunch","antigravityLaunch","workbuddyLaunch"] {
-            (controls[key] as? NativeButton)?.setHover((view=="hover" && key=="claudeLaunch") || (view=="workbuddy-hover" && key=="workbuddyLaunch"))
+        for key in ["claudeLaunch","codexLaunch","grokLaunch","antigravityLaunch"] {
+            (controls[key] as? NativeButton)?.setHover((view=="hover" && key=="claudeLaunch"))
         }
         dither.phase=fixedPhase;dither.timer?.invalidate();dither.timer=nil;dither.needsDisplay=true
         DispatchQueue.main.asyncAfter(deadline:.now() + (captureMotion && index % 72 != 0 ? 0.001 : 0.3)){
@@ -92,7 +92,7 @@ final class VisualNative: AppDelegate {
                 self.testingFonts ? "native-device-dark-"+self.fontVariants[self.index].0:"native-\(view)-\(theme)"
             try! png.write(to:self.output.appendingPathComponent(filename+".png"))
             let elements=self.controls.map{key,value -> [String:Any] in ["key":key,"x":value.frame.minX,"y":value.frame.minY,"width":value.frame.width,"height":value.frame.height,"hidden":value.isHidden]}
-            let json=try! JSONSerialization.data(withJSONObject:["theme":theme,"view":view,"phase":self.fixedPhase,"elements":elements,"materialActive":self.materialIsActive,"providerPanel":["x":32,"y":165,"width":336,"height":260],"ditherVisible":false],options:[.prettyPrinted,.sortedKeys])
+            let json=try! JSONSerialization.data(withJSONObject:["theme":theme,"view":view,"phase":self.fixedPhase,"elements":elements,"materialActive":self.materialIsActive,"providerPanel":["x":32,"y":165,"width":336,"height":244],"ditherVisible":false],options:[.prettyPrinted,.sortedKeys])
             try! json.write(to:self.output.appendingPathComponent(filename+".json"))
             print(filename);self.index+=1;self.nextFixture()
         }

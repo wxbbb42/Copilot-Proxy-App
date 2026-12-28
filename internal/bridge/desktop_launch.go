@@ -11,7 +11,6 @@ import (
 
 	configfile "github.com/wxbbb42/Copilot-Proxy-App/internal/config"
 
-	pathpkg "path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -31,6 +30,7 @@ type grokInstance struct{ ASN, PID string }
 type desktopLauncher struct {
 	Platform, Home, CodexHome        string
 	AntigravityHome, AntigravityData string
+	AntigravityEnv                   func() (map[string]string, error)
 	Run                              launchRunner
 	Start                            func(context.Context, string, []string, []string) error
 	Exists                           func(string) bool
@@ -99,7 +99,7 @@ func waitLaunch(ctx context.Context) error {
 	}
 }
 func (a *App) openDesktop(ctx context.Context, name string) (object, error) {
-	if !contains([]string{"codex", "claude", "grok", "antigravity", "workbuddy"}, name) {
+	if !contains([]string{"codex", "claude", "grok", "antigravity"}, name) {
 		return nil, errors.New("invalid_request")
 	}
 	state := a.snapshot()
@@ -121,7 +121,7 @@ func (a *App) openDesktop(ctx context.Context, name string) (object, error) {
 			}
 		}
 	}
-	value, _ := appLaunchers.LoadOrStore(a, &desktopLauncher{Platform: runtime.GOOS, Home: a.options.Home, CodexHome: a.options.CodexHome, AntigravityHome: a.antigravityProfileHome(), AntigravityData: a.antigravityElectronData(), Run: boundedLaunch, Start: startDesktop, Exists: desktopExists, Wait: waitLaunch, pending: map[string]*launchOperation{}, Prepare: a.PrepareGrokProfile, PrepareGrokBuild: a.PrepareGrokBuildProfile, NativeAccount: a.nativeAuthPreference, Ready: func() bool { s := a.snapshot(); return s.Token != "" && s.Grok }})
+	value, _ := appLaunchers.LoadOrStore(a, &desktopLauncher{Platform: runtime.GOOS, Home: a.options.Home, CodexHome: a.options.CodexHome, AntigravityEnv: a.googleLaunchOverrides, AntigravityHome: a.antigravityProfileHome(), AntigravityData: a.antigravityElectronData(), Run: boundedLaunch, Start: startDesktop, Exists: desktopExists, Wait: waitLaunch, pending: map[string]*launchOperation{}, Prepare: a.PrepareGrokProfile, PrepareGrokBuild: a.PrepareGrokBuildProfile, NativeAccount: a.nativeAuthPreference, Ready: func() bool { s := a.snapshot(); return s.Token != "" && s.Grok }})
 	launcher := value.(*desktopLauncher)
 	if name == "grok" {
 		bound, cancel, stale := a.bindSession(ctx, "grok")
@@ -161,20 +161,7 @@ func (a *App) openDesktop(ctx context.Context, name string) (object, error) {
 		}
 		return result, err
 	}
-	if name == "workbuddy" {
-		state := a.snapshot()
-		if state.Token == "" || !state.WorkBuddy {
-			return nil, errors.New("bridge_not_ready")
-		}
-		if err := a.injectWorkBuddy(ctx); err != nil {
-			a.report(err)
-			if err.Error() == "no_workbuddy_models" {
-				return nil, err
-			}
-			return nil, errors.New("workbuddy_config_unavailable")
-		}
-		return launcher.open(ctx, name)
-	}
+
 	return launcher.open(ctx, name)
 }
 func (l *desktopLauncher) open(ctx context.Context, name string) (object, error) {
@@ -200,11 +187,9 @@ func (l *desktopLauncher) open(ctx context.Context, name string) (object, error)
 		op.result, op.err = l.openGrok(ctx)
 	case "antigravity":
 		op.result, op.err = l.openAntigravity(ctx)
-	case "workbuddy":
-		op.result, op.err = l.openWorkBuddy(ctx)
 	}
 	if op.err != nil {
-		safe := []string{"unsupported_platform", "desktop_not_found", "launch_failed", "launch_pending", "proxy_settings_unavailable", "shared_backend_running", "bridge_not_ready", "grok_other_profile_running", "no_grok_models", "profile_conflict", "profile_unavailable", "catalog_unavailable", "no_workbuddy_models", "workbuddy_config_unavailable"}
+		safe := []string{"unsupported_platform", "desktop_not_found", "launch_failed", "launch_pending", "proxy_settings_unavailable", "shared_backend_running", "bridge_not_ready", "grok_other_profile_running", "no_grok_models", "profile_conflict", "profile_unavailable", "catalog_unavailable"}
 		if !contains(safe, op.err.Error()) {
 			op.err = errors.New("launch_failed")
 		}
@@ -267,84 +252,6 @@ func (l *desktopLauncher) openClaude(ctx context.Context) (object, error) {
 	deadline := time.Now().Add(7 * time.Second)
 	for {
 		after, e := l.macInstances(ctx, "com.anthropic.claudefordesktop")
-		if e != nil {
-			return nil, e
-		}
-		if len(after) > 0 {
-			state := "opened"
-			for _, id := range after {
-				if contains(before, id) {
-					state = "already_running"
-				}
-			}
-			return object{"state": state}, nil
-		}
-		if time.Now().After(deadline) {
-			return nil, errors.New("launch_pending")
-		}
-		if e = l.Wait(ctx); e != nil {
-			return nil, e
-		}
-	}
-}
-
-func (l *desktopLauncher) openWorkBuddy(ctx context.Context) (object, error) {
-	if l.Platform == "windows" {
-		text, err := l.Run(ctx, "powershell.exe", []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-Command", windowsWorkBuddyOpen}, nil)
-		if err != nil {
-			return nil, err
-		}
-		if text == "opened" || text == "already_running" {
-			return object{"state": text}, nil
-		}
-		return nil, errors.New(text)
-	}
-	if l.Platform != "darwin" {
-		return nil, errors.New("unsupported_platform")
-	}
-	type candidate struct{ app, bundle string }
-	installed := []candidate{}
-	for _, item := range []candidate{
-		{"/Applications/WorkBuddy AI.app", "com.workbuddy.workbuddy-ai"},
-		{pathpkg.Join(l.Home, "Applications", "WorkBuddy AI.app"), "com.workbuddy.workbuddy-ai"},
-		{"/Applications/WorkBuddy.app", "com.tencent.workbuddy.mac"},
-		{pathpkg.Join(l.Home, "Applications", "WorkBuddy.app"), "com.tencent.workbuddy.mac"},
-	} {
-		if !l.Exists(pathpkg.Join(item.app, "Contents", "Info.plist")) {
-			continue
-		}
-		info, err := l.readPlist(ctx, item.app)
-		name := str(info["CFBundleExecutable"])
-		if err == nil && info["CFBundleIdentifier"] == item.bundle && name != "" && pathpkg.Base(name) == name && l.Exists(pathpkg.Join(item.app, "Contents", "MacOS", name)) {
-			installed = append(installed, item)
-		}
-	}
-	if len(installed) == 0 {
-		return nil, errors.New("desktop_not_found")
-	}
-	// Prefer an already-running exact edition. If neither (or both) is active,
-	// keep the established international-first candidate order.
-	selected, before := installed[0], []string{}
-	for _, item := range installed {
-		instances, err := l.macInstances(ctx, item.bundle)
-		if err != nil {
-			return nil, err
-		}
-		if len(instances) > 0 {
-			selected, before = item, instances
-			break
-		}
-	}
-	text, err := l.run(ctx, "/usr/bin/open", "-b", selected.bundle)
-	if err != nil {
-		if regexp.MustCompile(`(?i)Unable to find application|kLSApplicationNotFoundErr|-10814`).MatchString(text) {
-			return nil, errors.New("desktop_not_found")
-		}
-		return nil, err
-	}
-	deadline := time.Now().Add(8 * time.Second)
-	for {
-		after, e := l.macInstances(ctx, selected.bundle)
 		if e != nil {
 			return nil, e
 		}

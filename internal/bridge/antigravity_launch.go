@@ -18,7 +18,7 @@ $rows = @(Get-CimInstance Win32_Process -Filter "Name = 'Antigravity.exe'" |
 ConvertTo-Json -InputObject $rows -Compress
 `
 
-var antigravityLaunchEnvironment = []string{"AGY_LLM_GATEWAY_URL", "AGY_LLM_GATEWAY_API_KEY", "AGY_LLM_GATEWAY_WIRE_PROTOCOL", "AGY_LLM_GATEWAY_MODELS", "AGY_LLM_GATEWAY_HEADERS", "AGY_LLM_GATEWAY_CA_CERT", "GEMINI_API_KEY", "GOOGLE_GEMINI_BASE_URL", "ELECTRON_RUN_AS_NODE"}
+var antigravityLaunchEnvironment = []string{"AGY_LLM_GATEWAY_URL", "AGY_LLM_GATEWAY_API_KEY", "AGY_LLM_GATEWAY_WIRE_PROTOCOL", "AGY_LLM_GATEWAY_MODELS", "AGY_LLM_GATEWAY_HEADERS", "AGY_LLM_GATEWAY_CA_CERT", "GEMINI_API_KEY", "GOOGLE_GEMINI_BASE_URL", "CLOUD_CODE_URL", "AICODE_ENDPOINT_URL", "GOOGLE_API_KEY", "ELECTRON_RUN_AS_NODE"}
 
 func removeLaunchEnvironment(env []string, keys []string) []string {
 	out := []string{}
@@ -57,6 +57,15 @@ func (l *desktopLauncher) antigravityEnvironment() ([]string, error) {
 			if err := os.MkdirAll(path, 0700); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if l.AntigravityEnv != nil {
+		overrides, err := l.AntigravityEnv()
+		if err != nil {
+			return nil, errors.New("profile_unavailable")
+		}
+		for k, v := range overrides {
+			values[k] = v
 		}
 	}
 	return replaceLaunchEnv(env, values), nil

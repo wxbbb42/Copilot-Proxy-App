@@ -21,7 +21,6 @@ import (
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/providers/claude"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/providers/codex"
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/providers/grok"
-	"github.com/wxbbb42/Copilot-Proxy-App/internal/providers/workbuddy"
 )
 
 const modelRefreshInterval = 6 * time.Hour
@@ -66,8 +65,7 @@ func (s session) enabled(id string) bool {
 		return s.Grok
 	case "antigravity":
 		return s.Antigravity
-	case "workbuddy":
-		return s.WorkBuddy
+
 	}
 	return false
 }
@@ -92,7 +90,7 @@ func (a *App) scheduleModelRefresh(manual bool) (string, error) {
 	if r.running || !manual && time.Now().Unix() < r.next {
 		return r.id, nil
 	}
-	if !s.Codex && !s.Claude && !s.Grok && !s.Antigravity && !s.WorkBuddy {
+	if !s.Codex && !s.Claude && !s.Grok && !s.Antigravity {
 		return "", errors.New("Enable a bridge to refresh its models.")
 	}
 	r.id = rand.Text()
@@ -279,7 +277,7 @@ func refreshSummary(s session, before, after map[string]picker, results map[stri
 				}
 				text += fmt.Sprintf(" (+%d new)", len(names))
 			}
-			if known && (v.digest != old.digest || len(names) > 0) && p.ID != "workbuddy" && note != "On next launch" && note != "Gateway only" {
+			if known && (v.digest != old.digest || len(names) > 0) && note != "On next launch" && note != "Gateway only" {
 				reopen[p.ID] = true
 			}
 			if reopen[p.ID] {
@@ -328,8 +326,7 @@ func (a *App) refreshProfile(ctx context.Context, id string, raw []object) (stri
 		return "", err
 	case "antigravity":
 		return "", a.injectAntigravity(ctx)
-	case "workbuddy":
-		return "Hot reload", a.injectWorkBuddy(ctx)
+
 	case "grok":
 		// Never create a new desktop profile through a background check.
 		root := "grok-desktop"
@@ -374,10 +371,7 @@ func pickerFor(id string, raw []object) picker {
 		for _, entry := range claudeDesktopModels(claude.BuildRoutes(raw)) {
 			add(str(obj(entry)["name"]), str(obj(entry)["labelOverride"]), entry)
 		}
-	case "workbuddy":
-		for _, m := range workbuddy.Models(raw) {
-			add(m.ID, m.Name, m)
-		}
+
 	case "grok":
 		for _, m := range grok.SelectModels(raw) {
 			add(str(m["id"]), str(m["name"]), m)

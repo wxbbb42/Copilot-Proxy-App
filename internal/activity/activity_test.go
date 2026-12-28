@@ -125,7 +125,7 @@ func TestAnthropicAndChatCounters(t *testing.T) {
 }
 func TestOversizedFrameAndFailedStream(t *testing.T) {
 	m := New("")
-	m.Track("workbuddy", httptest.NewRecorder(), httptest.NewRequest("POST", "/", nil), func(w http.ResponseWriter, r *http.Request) {
+	m.Track("antigravity", httptest.NewRecorder(), httptest.NewRequest("POST", "/", nil), func(w http.ResponseWriter, r *http.Request) {
 		Sending(r.Context())
 		data := "data: " + strings.Repeat("x", 300<<10) + "\n\ndata: {\"type\":\"response.failed\"}\n\n"
 		res := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(data))}
@@ -171,7 +171,7 @@ func TestAbortAfterHTTP200AndOverlappingRateLimit(t *testing.T) {
 				t.Fatal("abort not propagated")
 			}
 		}()
-		m.Track("workbuddy", httptest.NewRecorder(), httptest.NewRequest("POST", "/", nil), func(w http.ResponseWriter, r *http.Request) {
+		m.Track("antigravity", httptest.NewRecorder(), httptest.NewRequest("POST", "/", nil), func(w http.ResponseWriter, r *http.Request) {
 			Sending(r.Context())
 			w.WriteHeader(200)
 			panic(http.ErrAbortHandler)

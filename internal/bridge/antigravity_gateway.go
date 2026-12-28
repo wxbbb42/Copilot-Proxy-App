@@ -230,7 +230,8 @@ func (a *App) antigravityGateway(w http.ResponseWriter, r *http.Request) {
 		fail(500, err)
 		return
 	}
-	if !validGatewayToken(r.Header.Get("Authorization"), key) && (nativeChat || !validGatewayToken("Bearer "+r.Header.Get("X-Goog-Api-Key"), key)) {
+	queryKey := a.googleProfile && !nativeChat && validGatewayToken("Bearer "+r.URL.Query().Get("key"), key)
+	if !queryKey && !validGatewayToken(r.Header.Get("Authorization"), key) && (nativeChat || !validGatewayToken("Bearer "+r.Header.Get("X-Goog-Api-Key"), key)) {
 		failHTTP(401, "Invalid Antigravity gateway token")
 		return
 	}

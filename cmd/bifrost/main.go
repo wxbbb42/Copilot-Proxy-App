@@ -45,7 +45,7 @@ func main() {
 		return
 	}
 	if *selfTest {
-		checks := map[string]bool{"providers": len(assets.ProviderManifest) > 0, "icon": len(assets.Icon) > 0, "artwork": len(assets.Artwork) > 0, "github": len(assets.GitHub) > 0, "claude": len(assets.Claude) > 0, "codex": len(assets.Codex) > 0, "codexMenu": len(assets.CodexMenu) > 0, "grok": len(assets.Grok) > 0, "antigravity": len(assets.Antigravity) > 0, "workbuddy": len(assets.WorkBuddy) > 0, "workbuddyMenu": len(assets.WorkBuddyMenu) > 0, "licenses": len(assets.ThirdPartyNotices) > 0}
+		checks := map[string]bool{"providers": len(assets.ProviderManifest) > 0, "icon": len(assets.Icon) > 0, "artwork": len(assets.Artwork) > 0, "github": len(assets.GitHub) > 0, "claude": len(assets.Claude) > 0, "codex": len(assets.Codex) > 0, "codexMenu": len(assets.CodexMenu) > 0, "grok": len(assets.Grok) > 0, "antigravity": len(assets.Antigravity) > 0, "licenses": len(assets.ThirdPartyNotices) > 0}
 		ok := true
 		for _, available := range checks {
 			ok = ok && available
@@ -113,13 +113,12 @@ func main() {
 		os.Exit(1)
 	}
 	options := bridge.Options{Home: *home, Executable: executable, AppPath: brand.Env("APP_PATH"), Version: Version, ReleaseDate: BuildDate, ControlToken: brand.Env("CONTROL_TOKEN"),
-		Ports: bridge.Ports{Codex: 18921 + *offset, Control: 18922 + *offset, Claude: 18923 + *offset, Grok: 18924 + *offset, Antigravity: 18925 + *offset, WorkBuddy: 18926 + *offset}, Desktop: !*headless || brand.Env("APP_PATH") != ""}
+		Ports: bridge.Ports{Codex: 18921 + *offset, Control: 18922 + *offset, Claude: 18923 + *offset, Grok: 18924 + *offset, Antigravity: 18925 + *offset}, Desktop: !*headless || brand.Env("APP_PATH") != ""}
 	if *noStartup {
 		options.Startup = func(bool) error { return nil }
 	}
 	if isolated {
 		options.CodexHome = filepath.Join(*home, ".codex")
-		options.WorkBuddyHome = filepath.Join(*home, ".workbuddy-ai")
 		options.Startup = func(bool) error { return nil }
 		var mu sync.Mutex
 		env := map[string]string{}

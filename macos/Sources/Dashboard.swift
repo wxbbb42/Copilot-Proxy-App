@@ -157,7 +157,7 @@ extension AppDelegate {
         label("",key:"usageValue",group:"connected",y:99,height:36,x:32,width:236,size:26)
         (controls["usageValue"] as? NativeLabel)?.alignment = .right
         for (index, provider) in Provider.all.enumerated() {
-            let y = CGFloat(165 + index * 52)
+            let y = CGFloat(165 + index * 64)
             checkbox(provider.name, key: provider.id, group: "connected", y: y, height: 52,
                      action: provider.actions.toggle)
             button("Open \(provider.name)", key: provider.id + "Launch", group: "connected",

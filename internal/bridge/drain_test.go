@@ -40,22 +40,22 @@ func TestQuitWaitClosesAdmissionAndCanBeCancelled(t *testing.T) {
 }
 func TestPartialDisconnectReportsRemainingClient(t *testing.T) {
 	a := testApp(t, nil)
-	a.state = session{Token: "test", Codex: true, WorkBuddy: true}
+	a.state = session{Token: "test", Codex: true, Antigravity: true}
 	if err := os.MkdirAll(a.path(""), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(a.workbuddyJournalPath(), []byte("{"), 0600); err != nil {
+	if err := os.WriteFile(a.path("antigravity-config-state.json"), []byte("{"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Remove(a.workbuddyJournalPath())
-	if err := a.disconnect(); err == nil || !strings.Contains(err.Error(), "WorkBuddy") {
+	defer os.Remove(a.path("antigravity-config-state.json"))
+	if err := a.disconnect(); err == nil || !strings.Contains(err.Error(), "Antigravity") {
 		t.Fatal(err)
 	}
-	if a.state.Codex || !a.state.WorkBuddy || a.state.Token == "" {
+	if a.state.Codex || !a.state.Antigravity || a.state.Token == "" {
 		t.Fatal("partial restore not reflected")
 	}
 	s, err := a.readStartupSession()
-	if err != nil || s.Codex || !s.WorkBuddy {
+	if err != nil || s.Codex || !s.Antigravity {
 		t.Fatal("partial state not saved", err)
 	}
 }

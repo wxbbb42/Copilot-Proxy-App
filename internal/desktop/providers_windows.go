@@ -17,7 +17,6 @@ func windowsRows() []providerRow {
 		"codex":       {idCodex, idOpenCodex},
 		"grok":        {idGrok, idOpenGrok},
 		"antigravity": {idAntigravity, idOpenAntigravity},
-		"workbuddy":   {idWorkBuddy, idOpenWorkBuddy},
 	}
 	var rows []providerRow
 	for _, p := range providers.All() {

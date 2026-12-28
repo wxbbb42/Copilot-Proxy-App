@@ -1,4 +1,4 @@
-// Development-only v2.4.3 reference renderer with the fourth and fifth native bridges
+// Development-only v2.4.3 reference renderer with the fourth native bridge
 // composed from the retained card style. The historical HTML stays unchanged.
 // All network APIs are replaced before page scripts run; no real bridge is used.
 import Cocoa
@@ -13,12 +13,11 @@ final class Reference: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var fixtures: [(String,String)] = []
     var index = 0
     var antigravityImage = ""
-    var workbuddyImage = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         try! FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        for theme in ["light","dark"] {for view in ["connected","idle","token","device","no-usage","hover","workbuddy-hover","token-error","connected-launch-error","all-paused"] {fixtures.append((theme,view))}}
+        for theme in ["light","dark"] {for view in ["connected","idle","token","device","no-usage","hover","token-error","connected-launch-error","all-paused"] {fixtures.append((theme,view))}}
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.addUserScript(WKUserScript(source: """
@@ -38,7 +37,6 @@ final class Reference: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         html = html.replacingOccurrences(of:"--dashboard-height:576px",with:"--dashboard-height:456px")
         html = html.replacingOccurrences(of:"Route Claude Code, Codex and Grok Build<br>through your GitHub Copilot subscription",with:"Connect your AI apps through<br>your GitHub Copilot subscription")
         antigravityImage = "data:image/png;base64," + (try! Data(contentsOf:source.appendingPathComponent("antigravity.png"))).base64EncodedString()
-        workbuddyImage = "data:image/png;base64," + (try! Data(contentsOf:source.appendingPathComponent("workbuddy.png"))).base64EncodedString()
         let png = try! Data(contentsOf: source.appendingPathComponent("codex.png"))
         html = html.replacingOccurrences(of:"/codex-logo.png",with:"data:image/png;base64,"+png.base64EncodedString())
         html = html.replacingOccurrences(of:"var P=4,D=3,W=0,H=0,t=0,",with:"var P=4,D=3,W=0,H=0,t=\(phase),")
@@ -69,7 +67,6 @@ final class Reference: NSObject, NSApplicationDelegate, WKNavigationDelegate {
           const previousList=document.getElementById('bridge-list');
           if(previousList){while(previousList.firstChild)document.getElementById('view-connected').insertBefore(previousList.firstChild,previousList);previousList.remove();}
           document.getElementById('antigravity-panel')?.remove();
-          document.getElementById('workbuddy-panel')?.remove();
           const appendBridge=(id,label,image,size=20,active=false)=>{
             const extra=document.getElementById('grok-launch').closest('.panel').cloneNode(true);
             extra.id=id+'-panel';
@@ -87,7 +84,6 @@ final class Reference: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             document.getElementById('view-connected').appendChild(extra);
           };
           appendBridge('antigravity','Antigravity','\(antigravityImage)');
-          appendBridge('workbuddy','WorkBuddy','\(workbuddyImage)',30,'\(view)'==='workbuddy-hover');
           for(const label of document.querySelectorAll('#view-connected>.panel:not(.acct) .panel-label')) label.textContent=label.textContent.replace(/ Bridge$/,'');
           const bridgeList=document.createElement('div');bridgeList.id='bridge-list';
           for(const panel of [...document.querySelectorAll('#view-connected>.panel:not(.acct)')]) bridgeList.appendChild(panel);
@@ -105,9 +101,9 @@ final class Reference: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             .card{height:456px;max-height:456px;overflow:hidden;padding:20px 32px 0}
             .sub,.footer{display:none!important}
             #view-connected>.acct{height:93px;min-height:93px;margin-top:0;padding:14px 18px 11px}
-            #bridge-list{height:260px;margin-top:12px;overflow:hidden;border:0;border-radius:12px;background:var(--panel-bg);box-shadow:inset 0 0 0 1px var(--panel-border)}
+            #bridge-list{height:244px;margin-top:12px;overflow:hidden;border:0;border-radius:12px;background:var(--panel-bg);box-shadow:inset 0 0 0 1px var(--panel-border)}
             #bridge-list>.panel{height:52px;min-height:52px;margin:0;padding:9px 12px;border:0;border-bottom:1px solid var(--row-divider);border-radius:0;background:transparent}
-            #bridge-list>.panel:last-child{border-bottom:0}
+            #bridge-list>.panel:not(:last-child){margin-bottom:12px} #bridge-list>.panel:last-child{border-bottom:0}
             #bridge-list .panel-row{height:32px;margin:0}
             #bridge-list .panel-row-left{gap:12px}
             #bridge-list .panel-label{font-size:12px;font-weight:400;color:var(--muted)}
@@ -120,7 +116,6 @@ final class Reference: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             .dx{display:none!important}
           `;
           \(view == "hover" ? "style.textContent+='button.bridge-logo#claude-launch{border-color:var(--btn-hover-border);box-shadow:0 0 20px rgba(88,166,255,.16)}';" : "")
-          \(view == "workbuddy-hover" ? "style.textContent+='button.bridge-logo#workbuddy-launch{border-color:var(--btn-hover-border);box-shadow:0 0 20px rgba(88,166,255,.16)}';" : "")
           document.head.appendChild(style);
           document.getAnimations().forEach(a=>{a.pause();a.currentTime=\(phase*1000)});
           window.kobashiRepaintAnim();

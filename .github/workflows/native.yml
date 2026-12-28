@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26
+          - os: macos-15
             target: darwin
             installer: Bifrost-macOS.zip
             provenance: last-native-darwin-build.json
@@ -41,6 +41,20 @@ jobs:
       - name: Test Cocoa lifecycle and visuals
         if: matrix.target == 'darwin'
         run: go run ./cmd/build -test-mac
+      - name: Compare isolated Cocoa and historical WebKit fixtures
+        if: matrix.target == 'darwin'
+        run: |
+          node macos/tests/visual-check.cjs "$RUNNER_TEMP/visual"
+          python3 -m venv "$RUNNER_TEMP/compare"
+          "$RUNNER_TEMP/compare/bin/pip" install --disable-pip-version-check Pillow==12.2.0
+          "$RUNNER_TEMP/compare/bin/python" scripts/compare-native-ui.py "$RUNNER_TEMP/visual"
+          test "$(find "$RUNNER_TEMP/visual" -name 'comparison-*.png' | wc -l)" -eq 18
+      - uses: actions/upload-artifact@v4
+        if: matrix.target == 'darwin'
+        with:
+          name: native-visual-checks
+          path: ${{ runner.temp }}/visual
+          retention-days: 3
       - name: Build and verify native package
         run: go run ./cmd/build -target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4

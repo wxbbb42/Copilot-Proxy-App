@@ -195,7 +195,7 @@ func (w *Window) activateTrayItem(selected uintptr) {
 		}
 	case trayAboutID:
 		w.showAbout()
-	case idClaude, idCodex, idGrok, idAntigravity, idWorkBuddy:
+	case idClaude, idCodex, idGrok, idAntigravity:
 		if w.trayConnected() && !w.busy {
 			w.command(int(selected))
 		}

@@ -183,7 +183,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 			w.notice = ""
 			w.render()
 			if view == "starting" {
-				for _, id := range []int{idConnect, idTokenView, idToken, idLogin, idDisconnect, idClaude, idCodex, idGrok, idAntigravity, idWorkBuddy} {
+				for _, id := range []int{idConnect, idTokenView, idToken, idLogin, idDisconnect, idClaude, idCodex, idGrok, idAntigravity} {
 					if proc("GetWindowLongW", w.control(id), ^uintptr(15))&0x10000000 != 0 {
 						t.Fatal("startup exposed an unresolved login/bridge control", id)
 					}
@@ -239,7 +239,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 	}
 	for id, want := range map[int]rect{
 		idTheme:  {336, 19, 368, 51},
-		idClaude: {324, 179, 368, 203}, idCodex: {324, 231, 368, 255}, idGrok: {324, 283, 368, 307}, idAntigravity: {324, 335, 368, 359}, idWorkBuddy: {324, 387, 368, 411},
+		idClaude: {324, 179, 368, 203}, idCodex: {324, 243, 368, 267}, idGrok: {324, 307, 368, 331}, idAntigravity: {324, 371, 368, 395},
 		idStartup: {32, 100, 368, 188}, idTray: {32, 200, 368, 288},
 		idDone: {32, 326, 368, 364}, idQuit: {144, 372, 256, 396},
 	} {
@@ -300,7 +300,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 		t.Fatal("bridge error does not fit compact error view", got)
 	}
 	w.notice = ""
-	for _, id := range []int{idClaude, idCodex, idGrok, idAntigravity, idWorkBuddy, idStartup, idTray} {
+	for _, id := range []int{idClaude, idCodex, idGrok, idAntigravity, idStartup, idTray} {
 		if proc("GetWindowLongW", w.control(id), ^uintptr(15))&0xf != 3 {
 			t.Fatal("custom appearance discarded native checkbox semantics", id)
 		}
@@ -310,7 +310,7 @@ func TestNativeAppearanceMatchesExistingInterface(t *testing.T) {
 			t.Fatalf("visible provider name restored Bridge suffix: %q", row.Name)
 		}
 	}
-	for id, want := range map[int]string{idClaude: "Claude, Active", idCodex: "Codex, Paused", idGrok: "Grok, Paused", idAntigravity: "Antigravity, Paused", idWorkBuddy: "WorkBuddy, Paused"} {
+	for id, want := range map[int]string{idClaude: "Claude, Active", idCodex: "Codex, Paused", idGrok: "Grok, Paused", idAntigravity: "Antigravity, Paused"} {
 		value := make([]uint16, 32)
 		proc("GetWindowTextW", w.control(id), uintptr(unsafe.Pointer(&value[0])), uintptr(len(value)))
 		if got := syscall.UTF16ToString(value); got != want {

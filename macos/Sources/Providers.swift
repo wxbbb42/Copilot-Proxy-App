@@ -12,7 +12,6 @@ struct Provider: Decodable {
         case "codex": return (#selector(AppDelegate.toggleCodex), #selector(AppDelegate.openCodex))
         case "grok": return (#selector(AppDelegate.toggleGrok), #selector(AppDelegate.openGrok))
         case "antigravity": return (#selector(AppDelegate.toggleAntigravity), #selector(AppDelegate.openAntigravity))
-        case "workbuddy": return (#selector(AppDelegate.toggleWorkBuddy), #selector(AppDelegate.openWorkBuddy))
         default: preconditionFailure("Missing provider controls for \(id)")
         }
     }

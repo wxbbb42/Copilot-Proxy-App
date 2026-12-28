@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -129,7 +128,7 @@ func TestRefreshMergesRequestsAndRetainsSnapshotOnFailure(t *testing.T) {
 
 func TestRefreshSharesSnapshotAcrossClientsAndSkipsDisabled(t *testing.T) {
 	var calls atomic.Int32
-	raw := []object{workbuddyTestModel(), antigravityTestModel(), serviceTestModel("grok-4", "xAI", "/chat/completions")}
+	raw := []object{serviceTestModel("claude-sonnet-4", "Anthropic", "/v1/messages"), antigravityTestModel(), serviceTestModel("grok-4", "xAI", "/chat/completions")}
 	a := refreshFixture(t, func(r *http.Request) (*http.Response, error) {
 		if r.URL.Path != "/models" {
 			return nil, errors.New("unexpected probe")
@@ -138,11 +137,9 @@ func TestRefreshSharesSnapshotAcrossClientsAndSkipsDisabled(t *testing.T) {
 		return response(200, object{"data": raw}), nil
 	})
 	a.state.Codex = false
-	a.state.WorkBuddy = true
 	a.state.Claude = true
 	a.state.Antigravity = true
 	a.state.Grok = true
-	a.options.WorkBuddyHome = filepath.Join(a.options.Home, "wb")
 	target, err := desktopFiles(claudeDesktopDirs(a.options.Home, runtime.GOOS, ""))
 	if err != nil {
 		t.Fatal(err)
@@ -155,10 +152,10 @@ func TestRefreshSharesSnapshotAcrossClientsAndSkipsDisabled(t *testing.T) {
 	}
 	report := manualRefresh(t, a)
 	summary := str(report["summary"])
-	if calls.Load() != 1 || strings.Contains(summary, "Codex") || strings.Contains(summary, "Could not") || !strings.Contains(summary, "Hot reload") {
+	if calls.Load() != 1 || strings.Contains(summary, "Codex") || strings.Contains(summary, "Could not") {
 		t.Fatal(calls.Load(), summary)
 	}
-	for _, p := range []string{a.workbuddyConfigPath(), a.antigravityConfigPath(), target.Profile} {
+	for _, p := range []string{a.antigravityConfigPath(), target.Profile} {
 		b, err := os.ReadFile(p)
 		if err != nil || !strings.Contains(string(b), "gemini-4-neon") && p != target.Profile {
 			t.Error(p, err)

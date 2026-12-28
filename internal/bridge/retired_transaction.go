@@ -3,7 +3,6 @@ package bridge
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -19,17 +18,6 @@ func restoreWorkBuddyBytes(path string, data []byte) error {
 		return configfile.RemoveOptional(path)
 	}
 	return configfile.WriteAtomic(path, data)
-}
-
-func marshalWorkBuddyJournal(journal *workbuddyConfigJournal) ([]byte, error) {
-	if journal == nil {
-		return nil, nil
-	}
-	data, err := json.MarshalIndent(journal, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	return append(data, '\n'), nil
 }
 
 func publishWorkBuddyTransaction(targets []workbuddyConfigTarget, changed map[string]bool, encoded, before map[string][]byte,
@@ -73,9 +61,6 @@ func workbuddyLockPath(path string) string {
 // ten seconds, retry every 50 ms for at most two seconds. Our update is short,
 // so it does not need the client's five-second refresh timer.
 func withWorkBuddyLock(ctx context.Context, path string, fn func() error) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return err
-	}
 	lock := workbuddyLockPath(path)
 	deadline := time.Now().Add(2 * time.Second)
 	for {

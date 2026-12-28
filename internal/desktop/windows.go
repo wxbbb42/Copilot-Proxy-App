@@ -54,8 +54,6 @@ const (
 	idOpenGrok
 	idAntigravity
 	idOpenAntigravity
-	idWorkBuddy
-	idOpenWorkBuddy
 	idRefreshModels
 	idInsights
 	idPeriod
@@ -302,15 +300,13 @@ func (w *Window) build() error {
 		{"BUTTON", "&Disconnect", "connected", idDisconnect, 282, 64, 86, 30, 0x10000},
 		{"STATIC", "", "connected", 8, 32, 99, 336, 36, 0},
 		{"BUTTON", "Claude", "connected", idClaude, 324, 179, 44, 24, 0x10000 | 3},
-		{"BUTTON", "Codex", "connected", idCodex, 324, 231, 44, 24, 0x10000 | 3},
-		{"BUTTON", "Grok", "connected", idGrok, 324, 283, 44, 24, 0x10000 | 3},
+		{"BUTTON", "Codex", "connected", idCodex, 324, 243, 44, 24, 0x10000 | 3},
+		{"BUTTON", "Grok", "connected", idGrok, 324, 307, 44, 24, 0x10000 | 3},
 		{"BUTTON", "Open Claude", "connected", idOpenClaude, 32, 175, 32, 32, 0x10000},
-		{"BUTTON", "Open Codex", "connected", idOpenCodex, 32, 227, 32, 32, 0x10000},
-		{"BUTTON", "Open Grok", "connected", idOpenGrok, 32, 279, 32, 32, 0x10000},
-		{"BUTTON", "Antigravity", "connected", idAntigravity, 324, 335, 44, 24, 0x10000 | 3},
-		{"BUTTON", "Open Antigravity", "connected", idOpenAntigravity, 32, 331, 32, 32, 0x10000},
-		{"BUTTON", "WorkBuddy", "connected", idWorkBuddy, 324, 387, 44, 24, 0x10000 | 3},
-		{"BUTTON", "Open WorkBuddy", "connected", idOpenWorkBuddy, 32, 383, 32, 32, 0x10000},
+		{"BUTTON", "Open Codex", "connected", idOpenCodex, 32, 239, 32, 32, 0x10000},
+		{"BUTTON", "Open Grok", "connected", idOpenGrok, 32, 303, 32, 32, 0x10000},
+		{"BUTTON", "Antigravity", "connected", idAntigravity, 324, 371, 44, 24, 0x10000 | 3},
+		{"BUTTON", "Open Antigravity", "connected", idOpenAntigravity, 32, 367, 32, 32, 0x10000},
 		{"STATIC", "Settings", "settings", 9, 32, 60, 260, 32, 0},
 		{"BUTTON", "&Start at login", "settings", idStartup, 32, 100, 336, 88, 0x10000 | 3},
 		{"STATIC", "Start Bifröst when you sign in to your computer.", "settings", 10, 32, 138, 268, 34, 0x100},
@@ -791,13 +787,13 @@ func (w *Window) accept(e event) {
 		}
 		w.status["connected"] = false
 		w.refresh()
-	case "/api/codex/open", "/api/claude/open", "/api/grok/open", "/api/antigravity/open", "/api/workbuddy/open":
+	case "/api/codex/open", "/api/claude/open", "/api/grok/open", "/api/antigravity/open":
 		w.notice = launchName(e.path) + " opened."
 		if e.value["state"] == "already_running" {
 			w.notice = launchName(e.path) + " is already running."
 		}
 		w.noticeUntil = time.Now().Add(6 * time.Second)
-	case "/api/toggle-codex", "/api/toggle-claude", "/api/toggle-grok", "/api/toggle-antigravity", "/api/toggle-workbuddy":
+	case "/api/toggle-codex", "/api/toggle-claude", "/api/toggle-grok", "/api/toggle-antigravity":
 		for _, row := range dashboardBridges {
 			field := row.Enabled()
 			if enabled, ok := e.value[field].(bool); ok {

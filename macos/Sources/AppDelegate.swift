@@ -428,12 +428,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
     @objc func toggleClaude() { action(Provider.named("claude").toggle) }
     @objc func toggleGrok() { action(Provider.named("grok").toggle) }
     @objc func toggleAntigravity() { action(Provider.named("antigravity").toggle) }
-    @objc func toggleWorkBuddy() { action(Provider.named("workbuddy").toggle) }
     @objc func openClaude() { action(Provider.named("claude").open) }
     @objc func openCodex() { action(Provider.named("codex").open) }
     @objc func openGrok() { action(Provider.named("grok").open) }
     @objc func openAntigravity() { action(Provider.named("antigravity").open) }
-    @objc func openWorkBuddy() { action(Provider.named("workbuddy").open) }
     @objc func disconnect() { action("/api/disconnect") }
     @objc func settingsView() { guard startupState == .ready, !busy, currentView != "device" else { return }; enterPage("settings") }
     @objc func saveStartup() { action("/api/settings", ["startAtLogin": (controls["startup"] as? NSButton)?.state == .on]) }

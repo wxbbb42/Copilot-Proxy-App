@@ -55,7 +55,7 @@ func visualOver(dst, src color.NRGBA) color.NRGBA {
 }
 
 func dashboardPanelTop(index int, usage bool) float64 {
-	return 165 + 52*float64(index)
+	return 165 + 64*float64(index)
 }
 func dashboardPulse(seconds float64) float64 {
 	t := math.Mod(seconds, 2)

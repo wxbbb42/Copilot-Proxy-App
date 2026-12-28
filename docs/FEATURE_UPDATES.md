@@ -4,7 +4,7 @@
 它记录实际行为、实现入口、验证方式和适用范围；TokenX 可以先按稳定的 `KB-*`
 编号核对能力，再阅读上次同步日期之后的更新。
 
-基线核对日期：**2026-12-28**。当前正式版 **Bifröst 3.5.1**；原生迁移以
+基线核对日期：**2026-12-28**。当前候选 **Bifröst 3.6.0**，上次正式版 **3.5.1**；原生迁移以
 已发布 **v2.4.3** 的行为为基准。各构建与发布状态见更新记录。这里的
 “源码已具备”不代表所有历史能力都在每个平台重新实测，具体构建与验证状态见最新
 更新记录。
@@ -39,7 +39,7 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
 | KB-010 | `cmd/build`、`cmd/bifrost`、`macos/tests`、`internal/desktop` |
 | KB-012 | `internal/bridge/images.go`、`internal/imagemcp`、`config.go`、`models.go` |
 | KB-014 | `internal/providers/antigravity/catalog.go`、`internal/bridge/antigravity_{config,input,openai,output,gateway,launch}.go`、两套原生 UI |
-| KB-015 | `internal/providers/workbuddy/catalog.go`、`internal/bridge/workbuddy_{config,gateway}.go`、`desktop_launch.go`、两套原生 UI |
+| KB-015 | 3.6.0 移除，仅保留 `internal/bridge/retired_{overlay,transaction}.go` 升级清理 |
 | KB-016 | `internal/bridge/model_refresh.go`、`models.go`、`lifecycle.go`、`macos/Sources`、`internal/desktop` |
 | KB-017、018、019、020 | `internal/activity/`、`internal/bridge/{insights,updates,control}.go`、`macos/Sources/Insights.swift`、`internal/desktop/insights_windows.go` |
 
@@ -176,15 +176,9 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
   grok_windows_launch_test.go、desktop_launch_test.go 与 session_context_test.go。TokenX 需同时对齐开关持久化、
   网关鉴权、原生 composer 选项、profile 隔离及窗口复用。
 
-### KB-008 · 五个桌面启动图标
+### KB-008 · 四个桌面启动图标
 
-- **状态：源码已具备；WorkBuddy 第五项纳入 3.1.1。** 保持原有 32×32 图标块，点击
-  Claude/Codex/Grok 图标打开或前置相应桌面应用。3.1.2 起 launcher 只在对应 Bridge
-  toggle 开启时可用；Cocoa/Win32 原生 disable 与 control API 的后端 guard 同时覆盖
-  Claude、Codex、Grok、Antigravity、WorkBuddy，关闭状态不能通过竞态或直接 POST 绕过。
-  3.1.0 新增同规格 Antigravity 图标；3.1.1 新增 WorkBuddy AI 图标与热加载
-  自定义模型后的原生窗口前置。
-- Claude/Codex/Antigravity/WorkBuddy 桌面启动支持 macOS 和 Windows；Grok 的双端受管理 profile 启动见 KB-007。
+- Claude、Codex、Grok、Antigravity 在 Cocoa 和 Win32 提供启动图标。只有已启用的桥可启动。
   Codex 的 macOS 启动可为该应用传递当前系统代理环境，Windows 支持 Store 应用身份
   和独立安装。重复点击合并正在进行的启动，不以 CLI 代替 Desktop。
 - 3.1.2 候选把启动中、失败和需重开状态放到对应平台行，launcher 错误边框仍保留，
@@ -197,11 +191,11 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
 
 ### KB-009 · 面板尺寸、主题与 hover glow
 
-- **3.5.0 当前设计。** 保留 01 日冕应用图标、400×456 画布和五行固定布局。深色石墨灰、浅色雾白，
+- **3.6.0 当前设计。** 保留 01 日冕应用图标、400×456 画布和四行固定布局。深色石墨灰、浅色雾白，
   26 点单色页眉标志和工作状态在深色下用暖白，浅色下用石板灰。开关和统计图分别用银白和石墨灰。登录光桥保留，主面板取消账户和列表的独立卡片、
   常驻状态点与开关光晕。额度已用数字优先，分母降级，下面是 56 格刻度。
   客户端名称下面显示模型，状态右对齐。实时活动使用四条信号线，空闲静止。
-  开关轨道为 36×20，点击区域保留 44×24。WorkBuddy 仍在 32 点框内按 (1,1,30,30) 绘制。
+  开关轨道为 36×20，点击区域保留 44×24。四行中心间距 64 点。
   统计页改为并排数字、细分隔线和按客户端分布的横条。以下旧版尺寸与配色仅用于历史对照。
 - **Bifröst 3.2.0。** 采用 01 日冕图标，暖白星核与金色光桥。深色为暖黑和蜜金，浅色为象牙白和琥珀色。
   登录页显示展开的光桥，已连接页采用纯色页眉，微光限制在 28 点图标轮廓中。沿用原生定时器，窗口隐藏、最小化或开启减少动态效果时停止光带运动。
@@ -389,23 +383,30 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
 - **状态：已随 v3.0.0 正式发布。** macOS
   状态栏使用可随菜单栏明暗和选中状态自适应的 Bifröst `<` 品牌标记，不再使用字母 `K`。
 - 下拉菜单固定显示 Claude、Codex、Grok；3.1.0 在 macOS/Windows 同步新增 Antigravity
-  第四项，3.1.1 增加 WorkBuddy 第五项，均去掉 `Bridge` 后缀。启用项使用正常菜单色，
+  第四项，3.1.1 增加的 WorkBuddy 第五项已于 3.6 移除，均去掉 `Bridge` 后缀。启用项使用正常菜单色，
   暂停项保持可点击并以灰色显示；点击复用现有 toggle API，状态来自既有刷新与开关响应。
   图标先按 alpha 轮廓裁掉素材内边距；Codex 使用空心轮廓与内部终端符号的菜单专用
   template，Grok 采用略大的光学尺寸。启用时使用纯色 template logo 随浅/深菜单
   显示黑/白，暂停时使用语义灰色。全部暂停、
   未连接和启动检查分别显示明确占位，同时保留 Show Bifröst 与 Quit Bifröst。
 - **Windows 3.1.0 补齐：** 托盘左键或右键打开菜单，双击恢复主窗口。
-  Claude、Codex、Grok、Antigravity、WorkBuddy 在 main 固定五项带等尺寸单色图标；启用项正常文字并勾选，暂停项
+  Claude、Codex、Grok、Antigravity 在 main 固定四项带等尺寸单色图标；启用项正常文字并勾选，暂停项
   灰色但仍可点击。菜单复用现有 toggle API，确认后与主窗口同步；未连接、启动及
   停止期间有占位提示，忙碌时不重复操作。保留 Show Bifröst / Quit Bifröst。
   这替代 Windows 原来的仅 Show/Quit 菜单；macOS 保持相同的开关交互并同步第四项。
 - **实现与验证入口：** `macos/Sources/`、`macos/tests/lifecycle.swift`，
   `internal/desktop/{menu,icon}_windows.go`、`repaint_windows_test.go`、`icon_windows_test.go`。
-- **TokenX 对齐：** 若 TokenX 提供状态栏入口，核对品牌 template image、当前五项
+- **TokenX 对齐：** 若 TokenX 提供状态栏入口，核对品牌 template image、当前四项
   状态行、暂停项可点击、Bridge logo、未连接占位和 Show/Quit 生命周期，不能只替换静态字母。
 
 ### KB-014 · Antigravity 原生登录保留与 Copilot Gemini 网关
+
+- **3.6.0 桌面默认。** 从 Bifröst 启动时使用独立的 `antigravity-google` 目录，Google 自行登录。
+  子进程限定的 Cloud Code 请求发往固定 Google HTTPS 服务，模型列表保留原生项并添加 Copilot Gemini。
+  只有用户选中的 Copilot 项进入原有 GenAI 适配器。Google 限流不会切换计费账户。
+  AICode、Remote Control 使用客户端原有服务，是否可用由账号和 Google 策略决定。
+  以下历史 Enterprise Gateway 模式保留给显式 wire 偏好和无界面运行，原目录不迁移。
+
 
 - **状态：已随 v3.1.0 正式发布。** 独立的 loopback
   `18925` 支持原生 Chat Completions 和 GenAI 网关，升级旧 session 或首次 GitHub 登录时默认关闭。
@@ -456,91 +457,11 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
   函数调用与签名/图片往返、登录边界、配置恢复和双目标 UI。CC Switch 的透传适配器
   本身不证明 GenAI→Copilot 转换已经验证；不能只复制配置键或新增一个开关。
 
-### KB-015 · WorkBuddy 原生 Responses 网关与个人账号 / Remote 共存
+### KB-015 · WorkBuddy / WorkBuddy AI（3.6.0 移除）
 
-- **状态：已纳入 3.1.1；正式构建与发布证据见本日 3.1.1 更新记录。** 新增独立 loopback `18926`、
-  默认关闭的 WorkBuddy Bridge、随机本地 gateway key、独立请求 epoch，以及 Cocoa/Win32
-  第五张卡片、launcher 和状态栏/托盘开关。账号切换、off/on、客户端断开和 Bifröst
-  退出只取消 WorkBuddy 自身请求，不借用 Claude/Codex/Antigravity 的 enable 或会话状态。
-- 以本机国内 WorkBuddy 5.12.3、国际 WorkBuddy AI 5.12.3 及其 embedded CLI 2.181.0
-  的实际 custom-model contract 为准；两套官方客户端虽然安装身份和 HOME 分离，但当前
-  Responses engine / custom-model contract 一致。Bifröst
-  为当前 Copilot 账号中支持 streaming/tool calls、policy 启用且 token limits 完整的模型
-  生成 `api: "openai-responses"` 条目。原生 `/responses` 优先；已验证的 Google
-  `gemini-*` Chat-only 型号（当前为 Gemini 4 Neon）通过 Bifröst 内部 Responses↔Chat
-  façade 发布，其他未验证 Chat-only vendor 仍拒绝。模型 ID、真实 vendor、输入/输出预算、
-  vision 和 reasoning effort 均来自实时目录；Fast/internal/权限关闭或能力不完整型号不发布。
-  `relatedModels.lite/reasoning` 指回同一受管型号，避免辅助任务静默掉回官方推理。
-- WorkBuddy 继续生成并消费原生 Responses：Bifröst 保留 `instructions`、`input`、
-  `tools`、`tool_choice`、函数调用/结果 ID、用户及工具图片、`reasoning.encrypted_content`、
-  commentary/final phase、usage、未知扩展和 SSE 事件。只对 Copilot 明确约束做窄兼容：
-  非法/超长函数名使用稳定 alias 并双向还原，根 object schema 缺 `properties` 时补空对象，
-  以及依据结构化上游错误有界协商 reasoning 字段。Neon façade 保留 reasoning opaque、
-  tool-result 图片与 `extra_content.google.thought_signature`，并用账号 generation/bridge epoch
-  隔离的 512-call、16 MiB bounded history 恢复客户端不能回放的签名；call ID 歧义失败关闭。
-  Chat 流缺 finish/[DONE] 时不合成成功完成事件。真实 WorkBuddy 5.12.3 还会在正文已显示后
-  因 Copilot object 型 `cache_write_tokens_details` 拒绝 final usage；出口只删除这个非数字
-  扩展、保留标准 totals/cache reads，并补缺失的 `output_text.annotations: []`。
-- **同 profile 共存：** 一个 WorkBuddy toggle 同时向精确识别为 5.12.3、显式 override
-  或已有 ownership journal 的国内 `~/.workbuddy/models.json` 与国际
-  `~/.workbuddy-ai/models.json` 累加相同的
-  `KOBASHI_WORKBUDDY_OWNER: "v1"` 原生 Responses 条目；显式
-  `WORKBUDDY_CONFIG_DIR` / `CODEBUDDY_CONFIG_DIR` 仍是单目标 override。不改
-  authentication、官方 endpoint、cookies、keyblob、`settings.json`、数据库、会话、
-  workspace、plugin/MCP、skills 或 Remote Host 状态。WorkBuddy 的 SmartMerge 让个人
-  官方模型与 Bifröst 模型同窗共存，不需要 Antigravity 式第二 profile，并约一秒热加载。
-- 配置更新兼容每个 WorkBuddy profile 的 `.models.json.workbuddy.lock`（10 秒 stale、
-  2 秒有界等待），多个 target 按规范化路径固定顺序持锁，
-  保留顶层 array/object 形状、用户模型顺序和未知字段；缺失/空 `availableModels` 不创建，
-  既有非空白名单只增删准确受管 ID。私有 ownership journal 对除 `apiKey` 外的 applied
-  shape 取指纹：v3 journal 为国内/国际 target 分别保存 path、key hash 和 entry digest，
-  共享一个稳定 client→upstream route map；WorkBuddy 将 key 改为 `$wbEncrypted`
-  envelope 属正常转换，其他字段或
-  条目被外部编辑/删除则保留文件和 journal 并报冲突。损坏 JSON 原字节不动，文件原子
-  0600 写入；第二个 profile 或 journal 发布失败会在仍持锁时精确回滚本轮先前 target
-  的原字节。GitHub/Copilot token 从不进入 WorkBuddy。
-- WorkBuddy 5.12.3 对 custom model 固定显示 `name:id`，没有受支持的 hide/displayName 字段。
-  Bifröst 因此让 owned entry 的 client `id` 与 `name` 同为稳定友好别名（例如
-  `GPT-5.6 Sol · Bifröst`），并在 ownership journal 维护 `clientID → upstreamID`；
-  18926 发上游前才换回真实 ID，JSON/SSE response.model 再恢复本次请求 client ID。
-  `relatedModels` 和非空 allow-list 使用 client ID；重名/用户占用用 upstream hash 稳定消歧。
-  v1/v2 raw-ID 行原子迁移到 v3 并分别继承两个 profile 的 WorkBuddy 加密 key，旧 raw ID/`custom-local:raw` 继续可路由，
-  reasoning envelope 与签名 history 始终绑定真实上游 ID。WorkBuddy 5.12.3 在客户端侧
-  会先按当前 catalog 查旧会话的 model；raw 行移除后，已打开的旧任务需重新选择 friendly
-  model 或新建任务，`aliases` 不能绕过。网关 raw-ID fallback 只保护确实到达 18926 的旧请求。
-- WorkBuddy 5.12.3 产品层声明 68 个工具、主 CLI agent 使用其中 60 个，涵盖 Agent/Task/
-  Skill、文件/终端、MCP、Web、ComputerUse、媒体、Workflow/Monitor/REPL、automation 和
-  Remote Host；这些能力属于 WorkBuddy harness，不由 Bifröst 复刻或授权。隔离官方
-  embedded harness 已用临时 HOME、synthetic key 和本地 mock 验证 Responses 请求包含
-  encrypted reasoning 并完成原生工具循环；尚未把用户真实 Desktop 改成 Bifröst 模型，
-  用户随后安装候选并确认同 profile 正常连续对话；首次真实回复暴露的 final usage 10000
-  已定位并修复。个人 Remote、dynamic MCP、Neon 工具签名和图片的最终实机回归仍需新版候选。
-- **实现与验证入口：** `internal/providers/workbuddy/catalog.go`、`internal/bridge/workbuddy_{config,gateway,chat}.go`、
-  `desktop_launch.go`、`session_context.go`、`app.go`、`macos/Sources/`、`internal/desktop`、
-  对应 Go/Swift 测试。配置算法参考 CC Switch MIT `workbuddy_config.rs` 当前 main；
-  CC Switch 覆盖腾讯版 `~/.workbuddy` 的外科配置写入，其 MIT Responses↔Chat/signature
-  算法可作为 Neon façade 参考；Bifröst 另行实现双 profile 原生 Responses、国际版
-  `.workbuddy-ai`、Copilot 目录、gateway
-  鉴权、usage 边界与双目标 UI。模型 entry 保留真实 vendor；MAI 显式使用固定 2.13.0
-  LobeHub Microsoft icon URL。主面板在原 32×32 tile 的一像素边框内使用 30×30 绿色
-  WorkBuddy 图并保留共享 hover/glow，菜单用独立白色 template。
-- **单行双版本 launcher。** Windows 只接受 `WorkBuddyAI.exe`/`WorkBuddyAI-app.exe` 与
-  `WorkBuddy.exe`/`WorkBuddy-app.exe` 的已知安装层级和精确运行路径；两版都有窗口时按
-  Win32 z-order 前置最近使用者，均未运行时保持国际版优先。macOS 分别校验
-  `/Applications/WorkBuddy AI.app` / `com.workbuddy.workbuddy-ai` 和
-  `/Applications/WorkBuddy.app` / `com.tencent.workbuddy.mac`。启动脚本不枚举模糊名字、
-  不停止进程；只有一个 WorkBuddy 图标和 toggle。
-- **生效与限制：** WorkBuddy 企业 custom-model policy 可以隐藏/拒绝本地条目，Bifröst
-  不绕过。已验证的客户端合同是国内 WorkBuddy 与国际 WorkBuddy AI 5.12.3；更旧或未来
-  不满足相同 Responses contract 的版本不静默降级成 bare Chat。自动发现要求 Windows
-  `activation.record` 当前 healthy version 与 5.12.3 runtime 同时精确匹配，或 macOS
-  精确 bundle/version；只剩旧 runtime/profile 目录不会
-  新取得写入资格。default/override profile parent 与 `models.json` 均拒绝 symlink、junction
-  或 resolved-path 重定向，并在持锁前后复核。WorkBuddy 正在打开不妨碍热更新，Bifröst 不会
-  自动停止或重启它。
-- **TokenX 对齐：** 比较 additive model overlay、Responses 原生 reasoning/tool/image
-  往返、本地 key、文件锁、加密 key 例外、外部编辑冲突、个人 Remote 同 profile 边界及
-  双目标第五模块；不能把 CC Switch 的配置写入等同于 Copilot 协议桥已经实现。
+- 两端不再注册第五行、菜单、协议转换、桌面启动、模型发现及 18926 监听。
+  只在旧 journal 存在时检查拥有的配置，锁内验证两个版本，保留外部编辑和历史统计。
+  原实现和验证记录见下方历史，TokenX 不应继续复制旧入口。
 
 ### KB-016 · 模型目录刷新
 
@@ -549,7 +470,7 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
 - 只处理已启用客户端，合并重复请求。手动刷新结束后逐项报告，主题强调色标记提示新增数量。
   新增统计在当前登录会话内维护，单个客户端展示最多三个新增名称。刷新失败不以旧目录冒充成功。
 - Codex 完成流式验证后更新目录，完整重开后加载。Claude Desktop、Grok 和 Antigravity 受管窗口
-  可能需要重开。WorkBuddy 两版沿用原有热加载。不会自动关闭应用或扩展账号可用范围。
+  可能需要重开。不会自动关闭应用或扩展账号可用范围。
 
 ### KB-017 · 实时请求状态
 
@@ -573,7 +494,7 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
 
 ### KB-020 · 在途保护与交互恢复
 
-- 应用内退出时检查五个客户端正在处理的请求。无请求直接退出；有请求可等待、立即退出或取消。
+- 应用内退出时检查四个客户端正在处理的请求。无请求直接退出；有请求可等待、立即退出或取消。
   等待期间新推理请求返回 503，控制接口保持可用。暂停与断开按受影响请求数提示，提交时重新核对。
   断开部分失败时，已成功恢复的客户端切为暂停，只重试剩余项目，不自动修复配置冲突。
 - 主窗空闲时停止状态点和标志动效；异常使用静态提示。切页支持来源焦点恢复与 Esc 返回。
@@ -581,6 +502,18 @@ Go race/静态检查、300 项 JS 行为对照、隔离真实 Codex 集成和 ma
   统计页 Today / 7 days 分段选择，详情提供文字摘要，保存失败显示警告。
 
 ## 更新记录
+
+### 2026-12-28 · 3.6.0 · Antigravity 登录与四客户端布局
+
+- **KB-008、009、013–018、020。** 用户要求移除 WorkBuddy 两版，并在 Antigravity 中保留 Google 登录。
+  两端共享 `internal/bridge/antigravity_google.go`、`antigravity_{config,launch,gateway}.go`、
+  `internal/providers/antigravity/cloudcode.go` 和 `assets/providers.json`。
+  Cocoa 的 Dashboard、Views、Providers 与 Win32 的 desktop 布局、菜单均移除旧客户端。
+- 本地 Go race、vet、Windows 测试交叉编译、Swift 类型检查及 88 项历史对照通过。
+  模拟验证登录目录、模型归属、权限失败、流式响应和旧配置冲突。原生任务和正式附件需另行核对。
+  未实测 Google 登录、远控配对和真实推理。升级并从 Bifröst 打开新窗口后生效。
+  TokenX 对照时区分原生 Google 请求与 Copilot 模型请求，核对恢复路径和旧入口移除。
+
 
 ### 2026-12-28 · 3.5.1 · KB-003 · Codex 多图请求
 

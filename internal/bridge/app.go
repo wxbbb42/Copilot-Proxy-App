@@ -22,17 +22,17 @@ import (
 	"github.com/wxbbb42/Copilot-Proxy-App/internal/copilot"
 )
 
-type Ports struct{ Codex, Control, Claude, Grok, Antigravity, WorkBuddy int }
+type Ports struct{ Codex, Control, Claude, Grok, Antigravity int }
 type Options struct {
-	Home, CodexHome, WorkBuddyHome, Executable, AppPath, Version, ControlToken string
-	ReleaseDate                                                                string
-	Ports                                                                      Ports
-	Desktop                                                                    bool
-	Client                                                                     *http.Client
-	NativeCatalog                                                              func(context.Context, string) ([]object, error)
-	Startup                                                                    func(bool) error
-	ReadEnvironment                                                            func(string) (*string, error)
-	WriteEnvironment                                                           func(string, *string) error
+	Home, CodexHome, Executable, AppPath, Version, ControlToken string
+	ReleaseDate                                                 string
+	Ports                                                       Ports
+	Desktop                                                     bool
+	Client                                                      *http.Client
+	NativeCatalog                                               func(context.Context, string) ([]object, error)
+	Startup                                                     func(bool) error
+	ReadEnvironment                                             func(string) (*string, error)
+	WriteEnvironment                                            func(string, *string) error
 }
 type Settings struct {
 	StartAtLogin bool `json:"startAtLogin"`
@@ -46,7 +46,6 @@ type session struct {
 	Grok         bool   `json:"grokEnabled"`
 	GrokRevision string `json:"grokRevision"`
 	Antigravity  bool   `json:"antigravityEnabled"`
-	WorkBuddy    bool   `json:"workbuddyEnabled"`
 	Method       string `json:"authMethod"`
 }
 type App struct {
@@ -54,7 +53,6 @@ type App struct {
 	meter                         *activity.Meter
 	imageSummary                  string
 	modelRefresh                  refreshState // protected by mu
-	workbuddyHistory              *workbuddyChatHistory
 	stateReady                    bool
 	usageRefreshing               bool
 	usageRefreshGeneration        uint64
@@ -90,8 +88,7 @@ type App struct {
 	claudeCancel, grokCancel      context.CancelFunc
 	antigravityCtx                context.Context
 	antigravityCancel             context.CancelFunc
-	workbuddyCtx                  context.Context
-	workbuddyCancel               context.CancelFunc
+	googleProfile                 bool // immutable for the lifetime of the bridge
 	passiveSession                bool
 }
 
@@ -110,7 +107,7 @@ func New(options Options) (*App, error) {
 		}
 	}
 	if options.Ports == (Ports{}) {
-		options.Ports = Ports{Codex: 18921, Control: 18922, Claude: 18923, Grok: 18924, Antigravity: 18925, WorkBuddy: 18926}
+		options.Ports = Ports{Codex: 18921, Control: 18922, Claude: 18923, Grok: 18924, Antigravity: 18925}
 	}
 	if options.ControlToken == "" {
 		options.ControlToken = rand.Text()
@@ -124,7 +121,12 @@ func New(options Options) (*App, error) {
 	a.claudeCtx, a.claudeCancel = context.WithCancel(ctx)
 	a.grokCtx, a.grokCancel = context.WithCancel(ctx)
 	a.antigravityCtx, a.antigravityCancel = context.WithCancel(ctx)
-	a.workbuddyCtx, a.workbuddyCancel = context.WithCancel(ctx)
+	// Existing explicit wire preferences select the separate Enterprise
+	// profile. A mode change requires a new launch, never an in-place conversion.
+	if options.Desktop {
+		_, err := os.Lstat(a.path("antigravity-wire.json"))
+		a.googleProfile = errors.Is(err, os.ErrNotExist)
+	}
 	a.models = newModelRegistry(a)
 	data, err := configfile.ReadOptional(a.path("settings.json"))
 	if err == nil && data != nil {
@@ -171,7 +173,7 @@ func (a *App) Start() error {
 		handler http.HandlerFunc
 	}{
 		{&ports.Codex, a.tracked("codex", a.codex)}, {&ports.Control, a.control}, {&ports.Claude, a.tracked("claude", a.claudeGateway)},
-		{&ports.Grok, a.tracked("grok", a.grokGateway)}, {&ports.Antigravity, a.tracked("antigravity", a.antigravityGateway)}, {&ports.WorkBuddy, a.tracked("workbuddy", a.workbuddyGateway)},
+		{&ports.Grok, a.tracked("grok", a.grokGateway)}, {&ports.Antigravity, a.serveAntigravity},
 	}
 	listeners := []net.Listener{}
 	for _, endpoint := range endpoints {
@@ -249,10 +251,8 @@ func (a *App) initialize() {
 			a.report(e)
 		}
 	}
-	if !saved.WorkBuddy || sessionError != nil || saved.Token == "" {
-		if e := a.restoreWorkBuddy(); e != nil {
-			a.report(e)
-		}
+	if e := a.retireWorkBuddy(); e != nil {
+		a.report(e)
 	}
 	if sessionError != nil || saved.Token == "" {
 		return
@@ -267,11 +267,6 @@ func (a *App) initialize() {
 	}
 	if saved.Antigravity {
 		if err = a.injectAntigravity(a.ctx); err != nil {
-			a.report(err)
-		}
-	}
-	if saved.WorkBuddy {
-		if err = a.injectWorkBuddy(a.ctx); err != nil {
 			a.report(err)
 		}
 	}
@@ -296,7 +291,6 @@ func (a *App) Stop() error {
 		a.mu.Lock()
 		a.cancel()
 		a.imageSummary = ""
-		a.workbuddyHistory = nil
 		a.mu.Unlock()
 		a.models.pause()
 
@@ -327,9 +321,7 @@ func (a *App) Stop() error {
 			if state.Antigravity {
 				result = errors.Join(result, a.restoreAntigravity())
 			}
-			if state.WorkBuddy {
-				result = errors.Join(result, a.restoreWorkBuddy())
-			}
+
 		}
 		a.actions.Unlock()
 		a.stopError = result

@@ -70,7 +70,7 @@ func (a *App) disconnect() error {
 		restore  func() error
 	}{
 		{"codex", "Codex", a.restoreCodex}, {"claude", "Claude", a.restoreClaude},
-		{"antigravity", "Antigravity", a.restoreAntigravity}, {"workbuddy", "WorkBuddy", a.restoreWorkBuddy},
+		{"antigravity", "Antigravity", a.restoreAntigravity},
 	} {
 		if !state.enabled(step.id) {
 			continue
@@ -88,8 +88,6 @@ func (a *App) disconnect() error {
 			a.state.Claude = false
 		case "antigravity":
 			a.state.Antigravity = false
-		case "workbuddy":
-			a.state.WorkBuddy = false
 		}
 		if step.id != "codex" {
 			a.resetServiceLocked(step.id)
@@ -118,7 +116,6 @@ func (a *App) disconnect() error {
 	a.resetServiceLocked("claude")
 	a.resetServiceLocked("grok")
 	a.resetServiceLocked("antigravity")
-	a.resetServiceLocked("workbuddy")
 	a.mu.Unlock()
 	a.models.setAccount("")
 	return errors.Join(configfile.RemoveOptional(a.path("session.json")), configfile.RemoveOptional(filepath.Join(a.options.Home, ".codex", "ccb-session.json")))

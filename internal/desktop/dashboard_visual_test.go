@@ -13,8 +13,8 @@ import (
 
 func TestVisualGeometryUsesCompactConnectedFlow(t *testing.T) {
 	for _, usage := range []bool{true, false} {
-		for i := 0; i < 5; i++ {
-			if dashboardPanelTop(i, usage) != 165+52*float64(i) {
+		for i := 0; i < 4; i++ {
+			if dashboardPanelTop(i, usage) != 165+64*float64(i) {
 				t.Fatal("panel flow changed")
 			}
 		}

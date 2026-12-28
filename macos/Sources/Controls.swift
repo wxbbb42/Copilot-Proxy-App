@@ -4,7 +4,7 @@ final class NativeCheckboxCell: NSButtonCell {
     override func hitTest(for event: NSEvent, in cellFrame: NSRect, of controlView: NSView) -> NSCell.HitResult {
         let point = controlView.convert(event.locationInWindow, from: nil)
         let hit: NSRect
-        if let button=controlView as? NativeButton,["claude","codex","grok","antigravity","workbuddy"].contains(button.key) {hit=button.toggleRect} else {hit=cellFrame}
+        if let button=controlView as? NativeButton,["claude","codex","grok","antigravity"].contains(button.key) {hit=button.toggleRect} else {hit=cellFrame}
         return hit.contains(point) ? [.contentArea,.trackableArea]:[]
     }
 }
@@ -26,7 +26,7 @@ final class NativeButton: NSButton {
     var keyboardFocus = false
     var failed = false
     var animateEffects: Bool {owner?.dither.frozen != true && window?.isVisible == true && window?.isMiniaturized == false && !NSApp.isHidden && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion}
-    var bridgeButton: Bool {["claude","codex","grok","antigravity","workbuddy"].contains(key)}
+    var bridgeButton: Bool {["claude","codex","grok","antigravity"].contains(key)}
     var toggleRect:NSRect {NSRect(x:292,y:14,width:44,height:24)}
     var launcherArtworkName: String? {
         let suffix = "Launch"
@@ -134,7 +134,7 @@ final class NativeButton: NSButton {
         let fg = c.text
         let font = NSFont.systemFont(ofSize: 14, weight: .semibold)
         switch key {
-        case "claude", "codex", "grok", "antigravity", "workbuddy":
+        case "claude", "codex", "grok", "antigravity":
             let model = (owner?.activity["models"] as? [String:String])?[key] ?? ""
             let on = state == .on
             let activeModel = on && !model.isEmpty
@@ -176,9 +176,9 @@ final class NativeButton: NSButton {
             NSBezierPath(ovalIn:NSRect(x:299+16*progress,y:19,width:14,height:14)).fill()
         case _ where launcherArtworkName != nil:
             if let name = launcherArtworkName {
-                let outlined = name=="workbuddy" || owner?.increaseContrastRequested == true
+                let outlined = owner?.increaseContrastRequested == true
                 rounded(bounds,radius:8,fill:c.hover.withAlphaComponent(hoverAmount),border:failed ? c.danger : (outlined ? c.tileBorder:NSColor.clear).blended(withFraction:isEnabled ? hoverAmount:0,of:c.hoverBorder)!)
-                let size: CGFloat = name == "workbuddy" ? 30 : name == "codex" ? 27 : 23
+                let size: CGFloat = name == "codex" ? 27 : 23
                 owner?.drawArtwork(name, in: NSRect(x: (32-size)/2, y: (32-size)/2, width: size, height: size),
                                    tint: name == "claude" ? NativeColors.rgb(0xd97757) : name == "grok" ? c.text : nil)
             }

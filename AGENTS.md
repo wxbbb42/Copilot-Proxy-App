@@ -14,7 +14,7 @@ rule files. Other documents may explain architecture, specifications and
 validation history, but must link here for working conventions.
 
 Bifröst is a native local bridge that proxies inference for Codex, Claude Desktop,
-Grok, Antigravity, WorkBuddy and WorkBuddy AI. The shared core is Go; macOS uses Cocoa/Swift and Windows uses Win32/Go.
+Grok and Antigravity. The shared core is Go; macOS uses Cocoa/Swift and Windows uses Win32/Go.
 Native packages contain no Node.js runtime, browser engine or HTML interface.
 JavaScript files retained under `legacy/` are development references for the v2.4.3 migration
 baseline. Use the current [feature ledger](docs/FEATURE_UPDATES.md) and that retained
@@ -101,8 +101,7 @@ finished Windows artifact, and relaunches. Do not perform that restart for them.
 - `18921` — Codex bridge (`~/.codex/config.toml` → `model_providers.kobashi`)
 - `18923` — Claude gateway (`~/.claude/settings.json`, Claude Desktop managed config)
 - `18924` — Grok gateway (managed profile, local gateway key)
-- `18925` — Antigravity Enterprise Gateway (Chat Completions and GenAI, local key)
-- `18926` — WorkBuddy / WorkBuddy AI Responses gateway (local key)
+- `18925` — Antigravity Cloud Code and Gemini adapter (Enterprise Gateway compatibility)
 - `18922` — authenticated native window control API
 
 Client configuration is written at startup and restored on exit. A busy port is
@@ -150,7 +149,11 @@ profile. The two desktop contracts may use different native configuration
 shapes while publishing the same account-visible xAI models and gateway behavior.
 
 Antigravity owns its Google login/keychain and personal conversations. The default
-Antigravity profile must remain untouched. Bifröst writes `gateway` and `models`
+Antigravity profile must remain untouched. The default desktop launcher uses an isolated
+`~/.kobashi/antigravity-google` profile. Scope Cloud Code and Gemini overrides to
+that child alone. Keep native Google service traffic separate from Copilot,
+preserve Google policy and quota responses and never log credentials.
+For Enterprise Gateway compatibility Bifröst writes `gateway` and `models`
 only inside `~/.kobashi/antigravity-profile` and launches a distinct Electron
 `--user-data-dir` with a managed HOME/USERPROFILE. This allows the normal personal
 window and the Bifröst gateway window to coexist; the client cannot combine both
@@ -179,82 +182,12 @@ source link in the final answer.
 Keep real-account acceptance separate from automated tests and within the
 user-authorized request budget.
 
-WorkBuddy and WorkBuddy AI own their personal logins, official models,
-conversations, workspaces, plugins, MCP configuration, Remote Host state and
-Electron data. Bifröst must not read, copy, replace or delete those stores. They
-are separate products and profiles: the domestic client normally uses
-`~/.workbuddy/models.json`; the international client normally uses
-`~/.workbuddy-ai/models.json`. One Bifröst WorkBuddy toggle manages an additive
-custom-model overlay in every installed or already-created supported profile,
-without merging the profiles or adding another product row. Write only owned
-model entries and use each 5.12.3 client's native `openai-responses` contract so
-instructions, input, tool calls and results, images, encrypted reasoning and SSE
-events remain on that client's harness. Do not create a second Electron profile
-or replace either product's official endpoint/authentication. Only a random
-loopback gateway key belongs in WorkBuddy configuration; GitHub and Copilot
-credentials remain in Bifröst.
-Automatic dual-edition discovery requires the exact reviewed 5.12.3 healthy
-active-version record plus runtime on Windows (and exact bundle/version on macOS);
-a leftover runtime/profile directory
-alone does not opt an unknown client version into writes. An explicit config-dir
-override is a deliberate single-target opt-in. Profiles already present in an
-ownership journal remain eligible for surgical refresh/restore so upgrades or
-uninstalls do not orphan owned rows, but that does not expand the verified client
-contract.
-
-Keep the WorkBuddy-facing wire native Responses even when a permitted Google
-Gemini/Neon model is Chat-only upstream. The internal Responses↔Chat façade must
-preserve instructions, tools/results, images, reasoning opaque data and Gemini
-thought signatures; use the account/epoch-scoped bounded history only to restore
-metadata that WorkBuddy cannot replay. Do not expose a bare Chat custom model or
-silently broaden this exception to unverified Chat-only vendors. A truncated Chat
-stream must not synthesize `response.completed`. At the final WorkBuddy boundary,
-remove only a non-numeric Copilot `cache_write_tokens_details` extension that the
-client's strict usage schema rejects, retain standard usage totals/cache reads,
-and supply missing `output_text.annotations: []`. Preserve the real upstream
-vendor in model metadata; Bifröst ownership comes from the name suffix and semantic
-owner field, not by replacing vendor identity. MAI/Microsoft uses an exact,
-version-pinned HTTPS icon URL with recorded provenance; never use a mutable
-`@latest` asset or attach account credentials to that request.
-WorkBuddy's Responses adapter emits legal EasyInputMessage shorthand with no
-top-level `type`; accept it only when `content` exists with string/array shape and
-role is system/developer/user/assistant. Do not treat arbitrary untyped objects as
-messages. The WorkBuddy color launcher occupies `(1,1,30,30)` inside the existing
-32×32 tile so its one-pixel border, shared hover interpolation and amber glow remain
-visible on Cocoa and Win32; the menu continues to use the separate template asset.
-WorkBuddy renders custom labels as `name:id` and has no supported hide-ID field.
-Owned entries therefore use the same stable friendly string for both client `id`
-and `name`; the real Copilot ID lives in Bifröst's semantic model field and the
-ownership journal route map. Keep the display alias colon-free, deterministic and
-collision-safe, keep `relatedModels` on that alias, and map to the real ID only at
-the gateway boundary. Responses/Chat response model fields must be mapped back to
-the exact client ID used by the request. Continue accepting the prior raw IDs for
-old conversations, while keeping reasoning envelopes/signature history bound to
-the real upstream ID. A v1/v2→v3 migration must inherit each profile's encrypted
-key, keep one stable route map across both editions, update only managed non-empty
-allow-list IDs and preserve external edits.
-
-Coordinate `models.json` updates with WorkBuddy's
-`.models.json.workbuddy.lock`, retain array/object shape, unrelated models and
-unknown fields, and never create an `availableModels` allow-list when it is absent
-or empty. A pre-existing non-empty allow-list may gain or lose only exact
-Bifröst-owned IDs. WorkBuddy may encrypt `apiKey` in place; ownership checks must
-tolerate that field's envelope while treating changes to other applied fields as
-an external-edit conflict. On conflict, preserve the entry and ownership journal
-instead of overwriting or deleting it. Enterprise custom-model policy remains a
-WorkBuddy entitlement and must not be bypassed. The model file is hot-loaded;
-Bifröst never stops or restarts WorkBuddy to apply it.
-When both editions are updated, acquire their locks in a deterministic order and
-treat both model files plus the v3 journal as one logical transaction. A later
-target or journal failure must restore the exact bytes written earlier in that
-transaction. The verified domestic and international contracts are 5.12.3;
-future or older variants that do not satisfy the same native Responses contract
-remain a separate compatibility scope and must fail closed rather than silently
-falling back to a bare Chat overlay.
-Default and explicit target directories plus `models.json` must not be symlinks,
-junctions or other redirected paths. Validate with `Lstat` and resolved-path
-comparison before locking and again while locked; a journal's lexical path match
-alone is not ownership evidence.
+WorkBuddy and WorkBuddy AI are retired. Only the upgrade cleanup may access
+their model files. Require the legacy ownership journal, matching path, owner,
+URL, key or encrypted envelope, and exact entry digest. Reject redirects,
+preserve unrelated settings and user edits, and lock both profiles in stable
+order with rollback on failure. Never read or change their personal accounts,
+conversations, plugins or workspaces.
 
 ## Build and validation
 

@@ -26,12 +26,6 @@ var Grok []byte
 //go:embed antigravity.png
 var Antigravity []byte
 
-//go:embed workbuddy.png
-var WorkBuddy []byte
-
-//go:embed workbuddy-menu.png
-var WorkBuddyMenu []byte
-
 //go:embed third-party-notices.txt
 var ThirdPartyNotices []byte
 

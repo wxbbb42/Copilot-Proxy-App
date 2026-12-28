@@ -110,9 +110,9 @@ func (a *App) validateToken(ctx context.Context, token, method string) (object, 
 	a.models.pause()
 	a.mu.Lock()
 	// New bridges are opt-in: upgrading/logging in must not silently take over
-	// the user's already signed-in Antigravity or WorkBuddy installation.
-	antigravity, workbuddy := a.state.Antigravity, a.state.WorkBuddy
-	a.state = session{Token: token, Username: str(who["login"]), Codex: true, Claude: true, Grok: true, GrokRevision: rand.Text(), Antigravity: antigravity, WorkBuddy: workbuddy, Method: method}
+	// the user's already signed-in Antigravity installation.
+	antigravity := a.state.Antigravity
+	a.state = session{Token: token, Username: str(who["login"]), Codex: true, Claude: true, Grok: true, GrokRevision: rand.Text(), Antigravity: antigravity, Method: method}
 	a.bearer = str(value["token"])
 	a.expiry = number(value["expires_at"])
 	a.rawModels = nil
@@ -127,7 +127,6 @@ func (a *App) validateToken(ctx context.Context, token, method string) (object, 
 	a.resetServiceLocked("claude")
 	a.resetServiceLocked("grok")
 	a.resetServiceLocked("antigravity")
-	a.resetServiceLocked("workbuddy")
 	a.mu.Unlock()
 	a.models.setAccount(token)
 	if err = a.saveSession(); err != nil {
@@ -135,11 +134,7 @@ func (a *App) validateToken(ctx context.Context, token, method string) (object, 
 	}
 	// Each enabled bridge owns separate files. An invalid configuration for
 	// one client must not leave another client's newly enabled profile missing.
-	var workbuddyErr error
-	if workbuddy {
-		workbuddyErr = a.injectWorkBuddy(a.ctx)
-	}
-	if err = errors.Join(a.injectClaude(), a.injectAntigravity(a.ctx), workbuddyErr, a.injectCodex(), a.prepareGrok()); err != nil {
+	if err = errors.Join(a.injectClaude(), a.injectAntigravity(a.ctx), a.injectCodex(), a.prepareGrok()); err != nil {
 		return nil, err
 	}
 	return object{"ok": true, "username": who["login"]}, nil

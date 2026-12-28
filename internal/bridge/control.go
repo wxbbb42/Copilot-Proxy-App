@@ -58,7 +58,6 @@ func (a *App) control(w http.ResponseWriter, r *http.Request) {
 				status["claudeEnabled"] = s.Claude
 				status["grokEnabled"] = s.Grok
 				status["antigravityEnabled"] = s.Antigravity
-				status["workbuddyEnabled"] = s.WorkBuddy
 			}
 			a.mu.RUnlock()
 			status["inFlight"] = a.admission.snapshot()
@@ -67,7 +66,6 @@ func (a *App) control(w http.ResponseWriter, r *http.Request) {
 			status["claudeDesktopLaunchSupported"] = true
 			status["grokDesktopLaunchSupported"] = grokDesktopSupported()
 			status["antigravityDesktopLaunchSupported"] = true
-			status["workbuddyDesktopLaunchSupported"] = workbuddyDesktopSupported()
 			status["codexModels"] = a.models.status()
 			status["modelRefresh"] = a.modelRefreshStatus()
 			if meter != nil {

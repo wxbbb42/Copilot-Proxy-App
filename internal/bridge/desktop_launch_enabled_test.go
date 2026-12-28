@@ -13,7 +13,6 @@ func TestDesktopLaunchRequiresItsMatchingBridge(t *testing.T) {
 		Claude:      true,
 		Grok:        true,
 		Antigravity: true,
-		WorkBuddy:   true,
 	}
 	tests := []struct {
 		name    string
@@ -23,7 +22,6 @@ func TestDesktopLaunchRequiresItsMatchingBridge(t *testing.T) {
 		{"claude", func(state *session) { state.Claude = false }},
 		{"grok", func(state *session) { state.Grok = false }},
 		{"antigravity", func(state *session) { state.Antigravity = false }},
-		{"workbuddy", func(state *session) { state.WorkBuddy = false }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

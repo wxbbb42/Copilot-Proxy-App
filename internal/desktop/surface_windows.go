@@ -238,23 +238,23 @@ func (w *Window) rebuildSurface() {
 		}
 		if w.highContrast {
 			divider.RGB = theme.Foreground
-			round(visualRect{32, 165 + pageOffset, 336, 260}, 8, theme.Panel, theme.PanelBorder)
+			round(visualRect{32, 165 + pageOffset, 336, 244}, 8, theme.Panel, theme.PanelBorder)
 		}
 		for i := 1; i < len(dashboardBridges); i++ {
-			y := 165 + 52*float64(i) + pageOffset
+			y := dashboardPanelTop(i, usage) - 6 + pageOffset
 			visualPaint(img, scale, visualRect{76, y, 292, 1}, func(x, y float64) color.NRGBA {
 				return visualNRGBA(divider.RGB, divider.A)
 			})
 		}
-		for i, id := range []int{idClaude, idCodex, idGrok, idAntigravity, idWorkBuddy} {
-			openID := []int{idOpenClaude, idOpenCodex, idOpenGrok, idOpenAntigravity, idOpenWorkBuddy}[i]
+		for i, id := range []int{idClaude, idCodex, idGrok, idAntigravity} {
+			openID := []int{idOpenClaude, idOpenCodex, idOpenGrok, idOpenAntigravity}[i]
 			icon := w.visualBounds(openID)
 			hover := w.hoverAmount(openID)
 			if proc("IsWindowEnabled", w.control(openID)) == 0 {
 				hover = 0
 			}
 			border := visualColor{visualMix(theme.TileBorder.RGB, theme.HoverBorder.RGB, hover), theme.TileBorder.A + (theme.HoverBorder.A-theme.TileBorder.A)*hover}
-			if openID != idOpenWorkBuddy && !w.highContrast {
+			if !w.highContrast {
 				border.A *= hover
 			}
 			if w.launchErrorID == openID {
@@ -275,7 +275,7 @@ func (w *Window) rebuildSurface() {
 				}
 				round(icon, 8, tile, border)
 			})
-			field := []string{"claudeEnabled", "codexEnabled", "grokEnabled", "antigravityEnabled", "workbuddyEnabled"}[i]
+			field := []string{"claudeEnabled", "codexEnabled", "grokEnabled", "antigravityEnabled"}[i]
 			on := w.status[field] == true
 			amount := w.toggleAmount(i, on)
 			track := w.visualBounds(id)
@@ -425,13 +425,13 @@ func (w *Window) rebuildSurface() {
 		img = base
 	}
 	if w.keyboardFocus && proc("SendMessageW", w.Handle, 0x129, 0, 0)&1 == 0 {
-		for _, id := range []int{idClaude, idCodex, idGrok, idAntigravity, idWorkBuddy, idOpenClaude, idOpenCodex, idOpenGrok, idOpenAntigravity, idOpenWorkBuddy} {
+		for _, id := range []int{idClaude, idCodex, idGrok, idAntigravity, idOpenClaude, idOpenCodex, idOpenGrok, idOpenAntigravity} {
 			if proc("GetFocus") != w.control(id) || proc("IsWindowEnabled", w.control(id)) == 0 {
 				continue
 			}
 			r := w.visualBounds(id)
 			radius := 8.0
-			if id == idClaude || id == idCodex || id == idGrok || id == idAntigravity || id == idWorkBuddy {
+			if id == idClaude || id == idCodex || id == idGrok || id == idAntigravity {
 				radius = 12
 			}
 			outer := visualRect{r.X - 5, r.Y - 5, r.W + 10, r.H + 10}

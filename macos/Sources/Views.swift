@@ -56,11 +56,11 @@ final class DecorationView: NSView {
                 nativeText("Credit usage unavailable",in:NSRect(x:32,y:111,width:336,height:20),font:.systemFont(ofSize:13),color:c.muted)
             }
             owner.panelBorder(c).setFill()
-            for y in [217,269,321,373] {
+            for y in [223,287,351] {
                 NSRect(x:76,y:y,width:292,height:1).fill()
             }
             if owner.increaseContrastRequested {
-                rounded(NSRect(x:32,y:165,width:336,height:260),radius:8,fill:.clear,border:c.text)
+                rounded(NSRect(x:32,y:165,width:336,height:244),radius:8,fill:.clear,border:c.text)
             }
         } else {
             rounded(NSRect(x:32,y:150,width:336,height:168),radius:12,fill:c.input,border:.clear)

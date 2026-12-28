@@ -25,6 +25,9 @@ type antigravityJournal struct {
 }
 
 func (a *App) antigravityConfigPath() string {
+	if a.googleProfile {
+		return filepath.Join(a.antigravityProfileHome(), ".gemini", "antigravity-cli", "settings.json")
+	}
 	return filepath.Join(a.antigravityProfileHome(), ".gemini", "config", "config.json")
 }
 
@@ -32,7 +35,12 @@ func (a *App) antigravityUserConfigPath() string {
 	return filepath.Join(a.options.Home, ".gemini", "config", "config.json")
 }
 
-func (a *App) antigravityProfileRoot() string { return a.path("antigravity-profile") }
+func (a *App) antigravityProfileRoot() string {
+	if a.googleProfile {
+		return a.path("antigravity-google")
+	}
+	return a.path("antigravity-profile")
+}
 func (a *App) antigravityProfileHome() string {
 	return filepath.Join(a.antigravityProfileRoot(), "home")
 }
@@ -134,7 +142,8 @@ func (a *App) injectAntigravity(parent context.Context) error {
 	if err != nil {
 		return err
 	}
-	models, err := agymodel.ConfigModels(agymodel.Models(raw), protocol)
+	routes := agymodel.Models(raw)
+	models, err := agymodel.ConfigModels(routes, protocol)
 	if err != nil {
 		return errors.New("This Copilot account has no compatible Gemini models for Antigravity")
 	}
@@ -150,8 +159,23 @@ func (a *App) injectAntigravity(parent context.Context) error {
 	if err != nil {
 		return err
 	}
-	injected := object{"gateway": object{"enabled": true, "url": fmt.Sprintf("http://127.0.0.1:%d", a.options.Ports.Antigravity), "apiKey": key, "wireProtocol": protocol}, "models": models}
-	if antigravitySameValue(live["gateway"], injected["gateway"]) && antigravitySameValue(live["models"], injected["models"]) {
+	injected := object{"gateway": object{"enabled": true, "url": a.antigravityBase(), "apiKey": key, "wireProtocol": protocol}, "models": models}
+	if a.googleProfile {
+		// Leave Google login and the enterprise profile entirely client-owned.
+		custom, err := a.googleModelSettings(live, routes)
+		if err != nil {
+			return err
+		}
+		injected = object{"customModelsConfig": custom}
+	}
+	unchanged := true
+	for field, value := range injected {
+		if !antigravitySameValue(live[field], value) {
+			unchanged = false
+			break
+		}
+	}
+	if unchanged {
 		return nil
 	}
 	for field, value := range injected {

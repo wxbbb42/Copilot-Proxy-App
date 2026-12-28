@@ -25,6 +25,29 @@ Keep `~/.kobashi` in place. If Start at login still points to the old installati
 turn it off and back on in Bifröst after moving the app.
 WorkBuddy support ended in 3.6.0. Quit your previous bridge normally before upgrading so it can restore the models it managed.
 
+### macOS first launch
+
+If macOS blocks Bifröst because Apple could not verify it, first confirm that
+you downloaded the ZIP from this repository and that its SHA-256 matches the
+[release checksums](https://github.com/wxbbb42/Copilot-Proxy-App/releases/download/v3.6.0/SHA256SUMS.txt).
+If the checksum differs, stop and download a fresh copy.
+
+Once you trust the download and have moved `Bifröst.app` to Applications,
+run this command once in Terminal, then open Bifröst again.
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Bifröst.app"
+```
+
+If Terminal reports `Permission denied` and you administer this Mac, retry with administrator privileges.
+
+```bash
+sudo xattr -dr com.apple.quarantine "/Applications/Bifröst.app"
+```
+
+This removes the download quarantine flag from this app only. It does not
+notarize the app with Apple.
+
 ## Quick start
 
 1. Open Bifröst and connect your GitHub account.
